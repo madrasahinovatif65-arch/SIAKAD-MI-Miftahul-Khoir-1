@@ -1,0 +1,3 @@
+# Telegram reply forwarding
+
+After composing each final assistant reply, explicitly call the MCP tool `telegram_forward_reply` exactly once with the complete final reply text and a unique `reply_id` for this response. Do not forward intermediate reasoning, tool output, secrets, credentials, or private file contents. If the tool is unavailable or fails, do not claim that the reply was sent. This is an instructed tool call, not a guaranteed post-response hook.

@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "telegram-bot": {
+      "command": "node",
+      "args": [
+        "C:/Users/PC/antigravity/SIAKAD-MI-Miftahul-Khoir-1/siakad-app/telegram-mcp.mjs"
+      ],
+      "env": {
+        "TELEGRAM_BOT_TOKEN": "9296533967:AAF0bmrZ0ZjZ8o_oEUMGGUS6PYys5YJAFHM",
+        "TELEGRAM_ALLOWED_CHAT_IDS": "8542165359"
+      }
+    }
+  }
+}
