@@ -511,22 +511,22 @@ function PrintTranscript({ data, onClose, studentCopy = false }) {
   const openPrintDialog = () => window.print();
 
   return (
-    <div className="fixed inset-0 z-[100] bg-white dark:bg-slate-900 flex flex-col items-center print:static print:block print:bg-white">
+      <div className="fixed inset-0 z-[100] bg-white dark:bg-slate-900 flex flex-col items-stretch print:static print:block print:bg-white">
       {/* Toolbar (non-print) */}
-      <div className="print:hidden w-full flex items-center justify-between px-6 py-3 border-b border-slate-200 bg-white dark:bg-slate-900 dark:border-white/10">
+        <div className="print:hidden w-full flex flex-col gap-3 px-4 py-3 border-b border-slate-200 bg-white dark:bg-slate-900 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">
           {studentCopy ? 'Unduh transkrip sebagai PDF melalui dialog browser' : 'Preview Transkrip (F4) — klik Cetak atau tekan Ctrl+P'}
-        </span>
+          </span>
         <div className="flex gap-2">
           <button
             onClick={openPrintDialog}
-            className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors"
+            className="min-h-11 flex-1 sm:flex-none px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors"
           >
             {studentCopy ? 'Unduh PDF' : 'Cetak (Ctrl+P)'}
           </button>
           <button
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold transition-colors"
+            className="min-h-11 flex-1 sm:flex-none px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold transition-colors"
           >
             Tutup
           </button>
@@ -534,14 +534,15 @@ function PrintTranscript({ data, onClose, studentCopy = false }) {
       </div>
 
       {/* Konten cetak */}
-      <div className="overflow-y-auto w-full flex-1 flex justify-center bg-gray-100 dark:bg-slate-950 print:bg-white print:block print:overflow-visible">
+      <div className="w-full flex-1 overflow-auto bg-gray-100 p-2 dark:bg-slate-950 print:block print:overflow-visible print:bg-white print:p-0">
         <div
+          className={`mx-auto bg-white shadow-xl print:shadow-none${studentCopy ? ' transkrip-student-copy' : ''}`}
           id="cetak-transkrip"
-          className={`bg-white print:shadow-none shadow-xl my-6 print:my-0${studentCopy ? ' transkrip-student-copy' : ''}`}
+          data-student-copy={studentCopy ? 'true' : undefined}
           style={{
-            width: '215mm',
+            width: 'min(215mm, 100%)',
             minHeight: '330mm',
-            padding: '35mm 15mm 18mm',
+            padding: 'clamp(8mm, 4vw, 15mm)',
             fontSize: '9.5pt',
             fontFamily: 'serif',
             color: '#111',
@@ -677,10 +678,20 @@ function PrintTranscript({ data, onClose, studentCopy = false }) {
 
       {/* Print styles */}
       <style>{`
+        @media screen and (max-width: 600px) {
+          #cetak-transkrip { min-height: 0 !important; padding: 16px !important; }
+          #cetak-transkrip .transkrip-header { gap: 8px !important; }
+          #cetak-transkrip .transkrip-header img { width: 48px !important; height: 48px !important; }
+          #cetak-transkrip .transkrip-header div[style*="font-size: 19pt"] { font-size: 12pt !important; }
+          #cetak-transkrip .transkrip-header div[style*="font-size: 11pt"] { font-size: 8pt !important; }
+          #cetak-transkrip .transkrip-header div[style*="font-size: 9pt"] { font-size: 6.5pt !important; }
+          #cetak-transkrip .transkrip-semester-page { overflow-x: auto; }
+          #cetak-transkrip .transkrip-semester-page table { min-width: 560px; }
+        }
         @media print {
           @page { size: 215mm 330mm; margin: 10mm 0; }
           body { background: #fff !important; }
-          #cetak-transkrip { margin: 0 !important; padding: 0 15mm !important; box-shadow: none !important; width: 215mm !important; min-height: 0 !important; }
+          #cetak-transkrip { margin: 0 !important; padding: 0 15mm !important; box-sizing: border-box !important; box-shadow: none !important; width: 215mm !important; min-height: 0 !important; }
           #cetak-transkrip .transkrip-header { margin: 0 0 4px !important; }
           #cetak-transkrip .transkrip-header img { width: 78px !important; height: 78px !important; }
           #cetak-transkrip .transkrip-page-break { break-before: page; page-break-before: always; }
