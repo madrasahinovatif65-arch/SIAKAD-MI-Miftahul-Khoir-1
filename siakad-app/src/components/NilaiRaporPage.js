@@ -489,7 +489,18 @@ function PrintTranscript({ data, onClose }) {
   const { student, grades, signers } = data;
   const tanggal = formatTanggalCetak();
   const kepalaNama = signers?.kepalaMadrasah || "Nur Su'ud, S.Pd.I.";
-  const waliNama = signers?.waliKelas || '_______________________';
+  const subjects = [...new Set(grades.flatMap((grade) =>
+    getActiveSubjectsForGrade(grade).map(({ key, label }) => JSON.stringify([key, label]))
+  ))].map((subject) => {
+    const [key, label] = JSON.parse(subject);
+    return { key, label };
+  });
+  const semesters = Array.from({ length: 12 }, (_, index) => {
+    const number = index + 1;
+    const grade = grades.find((item) => (Number(item.tingkat_kelas) - 1) * 2 + Number(item.semester_kode) === number);
+    return { number, grade };
+  });
+  const semesterPages = [semesters.slice(0, 6), semesters.slice(6, 12)];
 
   useEffect(() => {
     const timer = setTimeout(() => window.print(), 350);
@@ -527,14 +538,14 @@ function PrintTranscript({ data, onClose }) {
           style={{
             width: '215mm',
             minHeight: '330mm',
-            padding: '12mm 15mm 18mm',
+            padding: '35mm 15mm 18mm',
             fontSize: '9.5pt',
             fontFamily: 'serif',
             color: '#111',
           }}
         >
           {/* KOP Madrasah */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '6px' }}>
+          <div className="transkrip-header" style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '6px' }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.png" alt="Logo MI" style={{ width: '60px', height: '60px', objectFit: 'contain' }} />
             <div style={{ flex: 1, textAlign: 'center' }}>
@@ -547,8 +558,10 @@ function PrintTranscript({ data, onClose }) {
               </div>
             </div>
           </div>
-          <hr style={{ borderTop: '2.5px solid #15803d', marginBottom: '3px' }} />
-          <hr style={{ borderTop: '1px solid #15803d', marginBottom: '10px' }} />
+          <div className="transkrip-header transkrip-header-rules" aria-hidden="true">
+            <hr style={{ borderTop: '2.5px solid #15803d', marginBottom: '3px' }} />
+            <hr style={{ borderTop: '1px solid #15803d', marginBottom: '10px' }} />
+          </div>
 
           {/* Judul */}
           <div style={{ textAlign: 'center', marginBottom: '10px' }}>
@@ -568,35 +581,7 @@ function PrintTranscript({ data, onClose }) {
             </div>
           </div>
 
-          {/* Identitas Siswa (Tanpa NIS) */}
-          <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '10px', fontSize: '9pt' }}>
-            <tbody>
-              <tr>
-                <td style={{ width: '140px', padding: '2px 4px' }}>Nama Siswa</td>
-                <td style={{ width: '12px' }}>:</td>
-                <td style={{ fontWeight: 'bold' }}>{student.nama_siswa}</td>
-              </tr>
-              <tr>
-                <td style={{ padding: '2px 4px' }}>NISN</td>
-                <td>:</td>
-                <td style={{ fontFamily: 'monospace' }}>{student.nisn}</td>
-              </tr>
-              <tr>
-                <td style={{ padding: '2px 4px' }}>Kelas Aktif 2026/2027</td>
-                <td>:</td>
-                <td>{student.kelas_2026_2027}</td>
-              </tr>
-              <tr>
-                <td style={{ padding: '2px 4px' }}>Rata-Rata Kumulatif</td>
-                <td>:</td>
-                <td style={{ fontWeight: 'bold' }}>
-                  {student.rata_rata_kumulatif !== null ? Number(student.rata_rata_kumulatif).toFixed(2) : '–'}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-          {/* Tabel Rekapitulasi Nilai Per Semester */}
+          {/* Rekapitulasi nilai dalam dua halaman semester */}
           {grades.length === 0 ? (
             <div
               style={{
@@ -611,99 +596,67 @@ function PrintTranscript({ data, onClose }) {
             >
               Belum memiliki riwayat nilai rapor dari semester sebelumnya.
             </div>
-          ) : (
-            grades.map((g, idx) => {
-              const subjects = getActiveSubjectsForGrade(g);
-              const isEmpty = isGradeEmptyRecord(g);
-              return (
-                <div key={g.grade_record_id || idx} style={{ marginBottom: '9px', pageBreakInside: 'avoid' }}>
-                  <div
-                    style={{
-                      backgroundColor: '#f0fdf4',
-                      border: '1px solid #bbf7d0',
-                      borderRadius: '3px',
-                      padding: '3px 8px',
-                      marginBottom: '3px',
-                      fontWeight: 'bold',
-                      fontSize: '8.5pt',
-                    }}
-                  >
-                    {idx + 1}. {g.kelas_historis} — Tahun Ajaran {g.tahun_ajaran} Semester {g.semester} ({g.kurikulum})
-                  </div>
-                  {isEmpty ? (
-                    <div style={{ padding: '4px 8px', fontSize: '8pt', fontStyle: 'italic', color: '#92400e' }}>
-                      Data Nilai Belum Tersedia
-                    </div>
-                  ) : (
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '8pt' }}>
-                      <thead>
-                        <tr style={{ backgroundColor: '#f8fafc' }}>
-                          <th style={{ border: '0.5px solid #94a3b8', padding: '2px 4px', textAlign: 'center', width: '24px' }}>No</th>
-                          <th style={{ border: '0.5px solid #94a3b8', padding: '2px 4px', textAlign: 'left' }}>Mata Pelajaran</th>
-                          <th style={{ border: '0.5px solid #94a3b8', padding: '2px 4px', textAlign: 'center', width: '60px' }}>Nilai</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {subjects.map((s, si) => (
-                          <tr key={s.key}>
-                            <td style={{ border: '0.5px solid #94a3b8', padding: '1.5px 4px', textAlign: 'center' }}>{si + 1}</td>
-                            <td style={{ border: '0.5px solid #94a3b8', padding: '1.5px 4px' }}>{s.label}</td>
-                            <td style={{ border: '0.5px solid #94a3b8', padding: '1.5px 4px', textAlign: 'center', fontFamily: 'monospace' }}>
-                              {formatNilai(s.nilai)}
-                            </td>
-                          </tr>
-                        ))}
-                        <tr style={{ fontWeight: 'bold', backgroundColor: '#f0fdf4' }}>
-                          <td colSpan={2} style={{ border: '0.5px solid #94a3b8', padding: '2px 4px', textAlign: 'right' }}>
-                            Rata-Rata Semester
-                            {g.kurikulum === 'K13' &&
-                              g.rata_ki3 !== null &&
-                              ` (KI-3: ${formatNilai(g.rata_ki3)}, KI-4: ${formatNilai(g.rata_ki4)})`}
-                          </td>
-                          <td style={{ border: '0.5px solid #94a3b8', padding: '2px 4px', textAlign: 'center', fontFamily: 'monospace' }}>
-                            {formatNilai(g.rata_rata_semester)}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  )}
+          ) : semesterPages.map((pageSemesters, pageIndex) => (
+            <section key={pageIndex} className={pageIndex ? 'transkrip-page-break' : ''}>
+              <div style={{ textAlign: 'center', fontWeight: 'bold', margin: '0 0 6px', fontSize: '10pt' }}>
+                TRANSKRIP NILAI — SEMESTER {pageSemesters[0].number}–{pageSemesters[5].number}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', marginBottom: '6px', fontSize: '8pt' }}>
+                <span><strong>Nama:</strong> {student.nama_siswa} &nbsp; <strong>NISN:</strong> {student.nisn}</span>
+                <span><strong>Kelas:</strong> {student.kelas_2026_2027}</span>
+              </div>
+              <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: '8pt' }}>
+                <thead>
+                  <tr style={{ backgroundColor: '#f0fdf4' }}>
+                    <th style={{ border: '0.5px solid #94a3b8', padding: '4px', textAlign: 'left', width: '34%' }}>Mata Pelajaran</th>
+                    {pageSemesters.map(({ number }) => <th key={number} style={{ border: '0.5px solid #94a3b8', padding: '4px', textAlign: 'center' }}>Sem. {number}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {subjects.map((subject) => (
+                    <tr key={subject.key}>
+                      <td style={{ border: '0.5px solid #94a3b8', padding: '3px 4px' }}>{subject.label}</td>
+                      {pageSemesters.map(({ number, grade }) => (
+                        <td key={number} style={{ border: '0.5px solid #94a3b8', padding: '3px 2px', textAlign: 'center', fontFamily: 'monospace' }}>
+                          {grade && !isGradeEmptyRecord(grade) ? formatNilai(grade[subject.key]) : '–'}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                  <tr style={{ fontWeight: 'bold', backgroundColor: '#f0fdf4' }}>
+                    <td style={{ border: '0.5px solid #94a3b8', padding: '3px 4px' }}>Rata-Rata Semester</td>
+                    {pageSemesters.map(({ number, grade }) => (
+                      <td key={number} style={{ border: '0.5px solid #94a3b8', padding: '3px 2px', textAlign: 'center', fontFamily: 'monospace' }}>
+                        {grade ? formatNilai(grade.rata_rata_semester) : '–'}
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+              <div className="transkrip-signature" style={{ marginTop: '10px', display: 'flex', justifyContent: 'flex-end', fontSize: '8pt', pageBreakInside: 'avoid' }}>
+                <div style={{ textAlign: 'center', width: '44%' }}>
+                  <div>Karangrejo, {tanggal}</div>
+                  <div>Mengetahui Kepala Madrasah,</div>
+                  <div style={{ height: '38px' }} />
+                  <strong><u>{kepalaNama}</u></strong>
                 </div>
-              );
-            })
-          )}
-
-          {/* Tanda Tangan (Karangrejo + Tanggal Cetak, Tanpa NIP) */}
-          <div style={{ marginTop: '18px', display: 'flex', justifyContent: 'space-between', fontSize: '9pt', pageBreakInside: 'avoid' }}>
-            <div style={{ textAlign: 'center', width: '44%' }}>
-              <div style={{ visibility: 'hidden' }}>Karangrejo, {tanggal}</div>
-              <div>Wali Kelas {student.kelas_2026_2027},</div>
-              <div style={{ height: '48px' }} />
-              <div>
-                <strong>
-                  <u>{waliNama}</u>
-                </strong>
               </div>
-            </div>
-            <div style={{ textAlign: 'center', width: '44%' }}>
-              <div>Karangrejo, {tanggal}</div>
-              <div>Mengetahui Kepala Madrasah,</div>
-              <div style={{ height: '48px' }} />
-              <div>
-                <strong>
-                  <u>{kepalaNama}</u>
-                </strong>
-              </div>
-            </div>
-          </div>
+            </section>
+          ))}
         </div>
       </div>
 
       {/* Print styles */}
       <style>{`
         @media print {
-          @page { size: 215mm 330mm; margin: 0; }
+          @page { size: 215mm 330mm; margin: 35mm 0 0; }
           body { background: #fff !important; }
-          #cetak-transkrip { margin: 0 !important; box-shadow: none !important; width: 215mm !important; }
+          #cetak-transkrip { margin: 0 !important; padding: 0 15mm 18mm !important; box-shadow: none !important; width: 215mm !important; }
+          #cetak-transkrip .transkrip-header { position: fixed; top: -30mm; left: 15mm; right: 15mm; margin: 0 !important; }
+          #cetak-transkrip .transkrip-header-rules { top: 5mm; display: block; }
+          #cetak-transkrip .transkrip-header img { width: 60px !important; height: 60px !important; }
+          #cetak-transkrip .transkrip-page-break { break-before: page; page-break-before: always; }
+          #cetak-transkrip .transkrip-signature { break-inside: avoid; page-break-inside: avoid; }
         }
       `}</style>
     </div>
