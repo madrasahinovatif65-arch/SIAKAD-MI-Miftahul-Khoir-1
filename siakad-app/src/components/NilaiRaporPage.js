@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import {
   CLASSES_LATIN,
+  MAPEL_META,
   isGradeEmptyRecord,
   getActiveSubjectsForGrade,
   formatNilai,
@@ -23,6 +24,7 @@ import {
   Filler,
 } from 'chart.js';
 import { Line } from 'react-chartjs-2';
+import * as XLSX from 'xlsx';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, Filler);
 
@@ -364,8 +366,15 @@ function SemesterGradeTable({ grade, cumulativeAvg, onSubjectSelect }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Komponen: Modal / Detail Riwayat Siswa
 // ─────────────────────────────────────────────────────────────────────────────
-function StudentDetailModal({ studentId, onClose, canPrint, onPrint }) {
+function StudentDetailModal({ studentId, onClose, canPrint, onPrint, canEdit = false, getToken }) {
   const [activeSem, setActiveSem] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const [editValues, setEditValues] = useState({});
+  const [editNote, setEditNote] = useState('');
+  const [bulkRows, setBulkRows] = useState(null);
+  const [bulkNote, setBulkNote] = useState('');
+  const [saveMessage, setSaveMessage] = useState('');
+  const [saveError, setSaveError] = useState('');
 
   const {
     data,
@@ -377,6 +386,57 @@ function StudentDetailModal({ studentId, onClose, canPrint, onPrint }) {
     { revalidateOnFocus: false }
   );
   const error = swrError?.message || '';
+  const { data: auditData, mutate: mutateAudit } = useSWR(
+    canEdit && data?.student?.student_id ? `/api/nilai-rapor/changes?student_id=${encodeURIComponent(data.student.student_id)}` : null,
+    fetchWithAuth,
+    { revalidateOnFocus: false }
+  );
+
+  const saveChanges = async (rows, source, note) => {
+    setSaveError('');
+    setSaveMessage('');
+    try {
+      const token = await getToken();
+      const response = await fetch('/api/nilai-rapor/changes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ rows, source, note }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Gagal menyimpan perubahan.');
+      setSaveMessage(`${result.changed} perubahan nilai tersimpan.`);
+      setEditing(false);
+      setBulkRows(null);
+      await Promise.all([mutate(), mutateAudit()]);
+    } catch (err) { setSaveError(err.message); }
+  };
+
+  const handleExcelFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      if (file.size > 5 * 1024 * 1024) throw new Error('Ukuran file maksimum 5 MB.');
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      const raw = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { defval: '' });
+      const rows = raw.map((row, index) => {
+        const normalized = Object.fromEntries(Object.entries(row).map(([key, value]) => [String(key).trim().toLowerCase(), value]));
+        const parsedValue = normalized.value === '' ? null : Number(normalized.value);
+        return { row: index + 2, student_id: String(normalized.student_id || '').trim(), tahun_ajaran: String(normalized.tahun_ajaran || '').trim(), semester_kode: Number(normalized.semester_kode), subject: String(normalized.subject || '').trim().toLowerCase(), value: normalized.value === '' ? null : Number.isFinite(parsedValue) ? parsedValue : String(normalized.value) };
+      });
+      if (!rows.length) throw new Error('File Excel kosong.');
+      if (rows.some((row) => row.student_id !== data?.student?.student_id)) throw new Error('Impor dari detail siswa hanya boleh berisi student_id siswa yang sedang dibuka.');
+      setBulkRows(rows);
+      setSaveError('');
+    } catch (err) { setSaveError(err.message); }
+  };
+
+  const downloadGradeTemplate = () => {
+    const sheet = XLSX.utils.json_to_sheet([{ student_id: 'SIS-001', tahun_ajaran: '2025/2026', semester_kode: 1, subject: 'mtk', value: 85 }]);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, 'Nilai');
+    XLSX.writeFile(workbook, 'Template_Impor_Nilai_Rapor.xlsx');
+  };
 
   useEffect(() => {
     document.body.style.overflow = 'hidden';
@@ -449,6 +509,38 @@ function StudentDetailModal({ studentId, onClose, canPrint, onPrint }) {
                   <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                     Riwayat Per Semester ({data.grades.length} semester)
                   </h3>
+
+                  {canEdit && data.grades[activeSem] && (
+                    <div className="flex flex-wrap gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-900/10">
+                      <button type="button" onClick={() => { setEditing((value) => !value); setEditValues({}); setSaveMessage(''); }} className="rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white">{editing ? 'Batal edit' : 'Edit nilai semester ini'}</button>
+                      <button type="button" onClick={downloadGradeTemplate} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">Unduh template Excel</button>
+                      <label className="cursor-pointer rounded-lg bg-slate-700 px-3 py-2 text-xs font-semibold text-white">Impor Excel<input type="file" accept=".xlsx,.xls" onChange={handleExcelFile} className="sr-only" /></label>
+                    </div>
+                  )}
+
+                  {editing && data.grades[activeSem] && (() => {
+                    const grade = data.grades[activeSem];
+                    const activeSubjects = MAPEL_META;
+                    return <div className="space-y-3 rounded-xl border border-amber-200 p-4 dark:border-amber-800">
+                      <h4 className="text-sm font-bold">Edit {grade.tahun_ajaran} · {grade.semester}</h4>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {activeSubjects.map((subject) => <label key={subject.key} className="text-xs font-medium">{subject.label}<input type="number" min="0" max="100" step="0.01" placeholder={formatNilai(grade[subject.key])} value={editValues[subject.key] ?? ''} onChange={(event) => setEditValues((current) => ({ ...current, [subject.key]: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:bg-slate-900" /></label>)}
+                      </div>
+                      <textarea value={editNote} onChange={(event) => setEditNote(event.target.value)} maxLength={500} placeholder="Catatan koreksi (opsional)" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:bg-slate-900" />
+                      <button type="button" onClick={() => saveChanges(Object.entries(editValues).map(([subject, value]) => ({ student_id: data.student.student_id, tahun_ajaran: grade.tahun_ajaran, semester_kode: grade.semester_kode, subject, value })), 'edit', editNote)} disabled={!Object.keys(editValues).length} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Simpan perubahan</button>
+                    </div>;
+                  })()}
+
+                  {bulkRows && <div className="space-y-3 rounded-xl border border-sky-200 p-4 dark:border-sky-800">
+                    <h4 className="text-sm font-bold">Pratinjau impor ({bulkRows.length} baris)</h4>
+                    <div className="max-h-48 overflow-auto text-xs"><table className="w-full"><thead><tr><th>Baris</th><th>ID</th><th>Tahun</th><th>Sem.</th><th>Mapel</th><th>Nilai</th></tr></thead><tbody>{bulkRows.slice(0, 100).map((row) => <tr key={row.row}><td>{row.row}</td><td>{row.student_id}</td><td>{row.tahun_ajaran}</td><td>{row.semester_kode}</td><td>{row.subject}</td><td>{row.value ?? 'kosong'}</td></tr>)}</tbody></table>{bulkRows.length > 100 && <p>100 baris pertama ditampilkan; seluruh {bulkRows.length} baris akan divalidasi server.</p>}</div>
+                    <textarea value={bulkNote} onChange={(event) => setBulkNote(event.target.value)} maxLength={500} placeholder="Catatan impor (opsional)" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:bg-slate-900" />
+                    <div className="flex gap-2"><button type="button" onClick={() => saveChanges(bulkRows, 'impor', bulkNote)} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">Simpan impor</button><button type="button" onClick={() => setBulkRows(null)} className="rounded-lg border px-4 py-2 text-sm">Batal</button></div>
+                  </div>}
+
+                  {(saveMessage || saveError) && <p role="status" className={`text-sm ${saveError ? 'text-red-600' : 'text-emerald-700'}`}>{saveError || saveMessage}</p>}
+
+                  {canEdit && <details className="rounded-xl border border-slate-200 p-3 dark:border-white/10"><summary className="cursor-pointer text-sm font-semibold">Log riwayat perubahan ({auditData?.logs?.length || 0})</summary><div className="mt-3 max-h-64 space-y-2 overflow-auto">{auditData?.logs?.length ? auditData.logs.map((log) => <div key={log.id} className="rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-800"><div className="font-semibold">{log.actor_name} · {new Date(log.changed_at).toLocaleString('id-ID')}</div><div>{log.tahun_ajaran} semester kode {log.semester_kode} · {MAPEL_META.find((subject) => subject.key === log.subject_key)?.label || log.subject_key}: {log.old_value ?? '–'} → {log.new_value ?? '–'} · {log.source}</div>{log.note && <div>Catatan: {log.note}</div>}</div>) : <p className="text-xs text-slate-500">Belum ada perubahan tercatat.</p>}</div></details>}
 
                   <div className="flex flex-wrap gap-2">
                     {data.grades.map((g, idx) => (
@@ -876,6 +968,11 @@ export default function NilaiRaporPage() {
     setPrintData(data);
   }, []);
 
+  const getAccessToken = useCallback(async () => {
+    const { data } = await supabase.auth.getSession();
+    return data?.session?.access_token || '';
+  }, []);
+
   useEffect(() => {
     if (!isMurid || !printData || !printRequested) return undefined;
     const timer = setTimeout(() => {
@@ -1066,6 +1163,8 @@ export default function NilaiRaporPage() {
           studentId={selectedStudentId}
           onClose={() => setSelectedStudentId(null)}
           canPrint={canPrint}
+          canEdit={user?.role === 'Admin'}
+          getToken={getAccessToken}
           onPrint={handlePrint}
         />
       )}
