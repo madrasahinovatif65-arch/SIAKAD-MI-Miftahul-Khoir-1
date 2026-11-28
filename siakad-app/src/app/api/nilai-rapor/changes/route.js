@@ -31,6 +31,7 @@ export async function POST(request) {
   try {
     const body = await request.json();
     const { rows, note = '', source = 'edit' } = body;
+    if (source === 'impor') return NextResponse.json({ error: 'Gunakan endpoint impor global /api/nilai-rapor/import.' }, { status: 400 });
     if (!Array.isArray(rows) || rows.length < 1 || rows.length > 1000 || !['edit','impor'].includes(source)) {
       return NextResponse.json({ error: 'Data perubahan tidak valid.' }, { status: 400 });
     }

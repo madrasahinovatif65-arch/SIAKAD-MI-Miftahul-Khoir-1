@@ -371,8 +371,6 @@ function StudentDetailModal({ studentId, onClose, canPrint, onPrint, canEdit = f
   const [editing, setEditing] = useState(false);
   const [editValues, setEditValues] = useState({});
   const [editNote, setEditNote] = useState('');
-  const [bulkRows, setBulkRows] = useState(null);
-  const [bulkNote, setBulkNote] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
   const [saveError, setSaveError] = useState('');
 
@@ -406,36 +404,8 @@ function StudentDetailModal({ studentId, onClose, canPrint, onPrint, canEdit = f
       if (!response.ok) throw new Error(result.error || 'Gagal menyimpan perubahan.');
       setSaveMessage(`${result.changed} perubahan nilai tersimpan.`);
       setEditing(false);
-      setBulkRows(null);
       await Promise.all([mutate(), mutateAudit()]);
     } catch (err) { setSaveError(err.message); }
-  };
-
-  const handleExcelFile = async (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    try {
-      if (file.size > 5 * 1024 * 1024) throw new Error('Ukuran file maksimum 5 MB.');
-      const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
-      const raw = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { defval: '' });
-      const rows = raw.map((row, index) => {
-        const normalized = Object.fromEntries(Object.entries(row).map(([key, value]) => [String(key).trim().toLowerCase(), value]));
-        const parsedValue = normalized.value === '' ? null : Number(normalized.value);
-        return { row: index + 2, student_id: String(normalized.student_id || '').trim(), tahun_ajaran: String(normalized.tahun_ajaran || '').trim(), semester_kode: Number(normalized.semester_kode), subject: String(normalized.subject || '').trim().toLowerCase(), value: normalized.value === '' ? null : Number.isFinite(parsedValue) ? parsedValue : String(normalized.value) };
-      });
-      if (!rows.length) throw new Error('File Excel kosong.');
-      if (rows.some((row) => row.student_id !== data?.student?.student_id)) throw new Error('Impor dari detail siswa hanya boleh berisi student_id siswa yang sedang dibuka.');
-      setBulkRows(rows);
-      setSaveError('');
-    } catch (err) { setSaveError(err.message); }
-  };
-
-  const downloadGradeTemplate = () => {
-    const sheet = XLSX.utils.json_to_sheet([{ student_id: 'SIS-001', tahun_ajaran: '2025/2026', semester_kode: 1, subject: 'mtk', value: 85 }]);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, sheet, 'Nilai');
-    XLSX.writeFile(workbook, 'Template_Impor_Nilai_Rapor.xlsx');
   };
 
   useEffect(() => {
@@ -510,11 +480,9 @@ function StudentDetailModal({ studentId, onClose, canPrint, onPrint, canEdit = f
                     Riwayat Per Semester ({data.grades.length} semester)
                   </h3>
 
-                  {canEdit && data.grades[activeSem] && (
+                  {canEdit && (
                     <div className="flex flex-wrap gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-900/10">
                       <button type="button" onClick={() => { setEditing((value) => !value); setEditValues({}); setSaveMessage(''); }} className="rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white">{editing ? 'Batal edit' : 'Edit nilai semester ini'}</button>
-                      <button type="button" onClick={downloadGradeTemplate} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">Unduh template Excel</button>
-                      <label className="cursor-pointer rounded-lg bg-slate-700 px-3 py-2 text-xs font-semibold text-white">Impor Excel<input type="file" accept=".xlsx,.xls" onChange={handleExcelFile} className="sr-only" /></label>
                     </div>
                   )}
 
@@ -530,13 +498,6 @@ function StudentDetailModal({ studentId, onClose, canPrint, onPrint, canEdit = f
                       <button type="button" onClick={() => saveChanges(Object.entries(editValues).map(([subject, value]) => ({ student_id: data.student.student_id, tahun_ajaran: grade.tahun_ajaran, semester_kode: grade.semester_kode, subject, value })), 'edit', editNote)} disabled={!Object.keys(editValues).length} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Simpan perubahan</button>
                     </div>;
                   })()}
-
-                  {bulkRows && <div className="space-y-3 rounded-xl border border-sky-200 p-4 dark:border-sky-800">
-                    <h4 className="text-sm font-bold">Pratinjau impor ({bulkRows.length} baris)</h4>
-                    <div className="max-h-48 overflow-auto text-xs"><table className="w-full"><thead><tr><th>Baris</th><th>ID</th><th>Tahun</th><th>Sem.</th><th>Mapel</th><th>Nilai</th></tr></thead><tbody>{bulkRows.slice(0, 100).map((row) => <tr key={row.row}><td>{row.row}</td><td>{row.student_id}</td><td>{row.tahun_ajaran}</td><td>{row.semester_kode}</td><td>{row.subject}</td><td>{row.value ?? 'kosong'}</td></tr>)}</tbody></table>{bulkRows.length > 100 && <p>100 baris pertama ditampilkan; seluruh {bulkRows.length} baris akan divalidasi server.</p>}</div>
-                    <textarea value={bulkNote} onChange={(event) => setBulkNote(event.target.value)} maxLength={500} placeholder="Catatan impor (opsional)" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:bg-slate-900" />
-                    <div className="flex gap-2"><button type="button" onClick={() => saveChanges(bulkRows, 'impor', bulkNote)} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">Simpan impor</button><button type="button" onClick={() => setBulkRows(null)} className="rounded-lg border px-4 py-2 text-sm">Batal</button></div>
-                  </div>}
 
                   {(saveMessage || saveError) && <p role="status" className={`text-sm ${saveError ? 'text-red-600' : 'text-emerald-700'}`}>{saveError || saveMessage}</p>}
 
@@ -926,6 +887,16 @@ export default function NilaiRaporPage() {
   const [muridActiveSem, setMuridActiveSem] = useState(0);
   const [selectedSubject, setSelectedSubject] = useState(null);
   const [printRequested, setPrintRequested] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importYear, setImportYear] = useState('2026/2027');
+  const [importSemester, setImportSemester] = useState('1');
+  const [importClass, setImportClass] = useState('Kelas 1A');
+  const [importCurriculum, setImportCurriculum] = useState('Kurikulum Merdeka');
+  const [importNote, setImportNote] = useState('');
+  const [importRows, setImportRows] = useState(null);
+  const [importPreview, setImportPreview] = useState(null);
+  const [importError, setImportError] = useState('');
+  const [importBusy, setImportBusy] = useState(false);
 
   const debounceRef = useRef(null);
   useEffect(() => {
@@ -978,6 +949,64 @@ export default function NilaiRaporPage() {
     const { data } = await supabase.auth.getSession();
     return data?.session?.access_token || '';
   }, []);
+
+  const downloadImportTemplate = () => {
+    const example = { nisn: '1234567890' };
+    MAPEL_META.forEach(({ key }) => { example[key] = ''; });
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet([example]), 'Nilai');
+    XLSX.writeFile(workbook, 'Template_Impor_Nilai_Satu_Baris_Per_Siswa.xlsx');
+  };
+
+  const readImportFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    setImportError('');
+    setImportPreview(null);
+    if (!file) return;
+    try {
+      if (file.size > 5 * 1024 * 1024) throw new Error('Ukuran file maksimum 5 MB.');
+      const book = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      const sheet = book.Sheets[book.SheetNames[0]];
+      const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+      if (!rawRows.length || rawRows.length > 1000) throw new Error('File harus memuat 1–1.000 baris siswa.');
+      const rows = rawRows.map((raw, index) => {
+        const normalized = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key.trim().toLowerCase(), value]));
+        const grades = {};
+        for (const { key } of MAPEL_META) {
+          const value = normalized[key];
+          if (value !== '') grades[key] = value === null ? null : Number.isFinite(Number(value)) ? Number(value) : value;
+        }
+        return { row: index + 2, nisn: String(normalized.nisn ?? '').trim(), grades };
+      });
+      setImportRows(rows);
+    } catch (error) { setImportError(error.message); }
+  };
+
+  const submitImport = async (action) => {
+    if (!importRows) return;
+    setImportBusy(true);
+    setImportError('');
+    try {
+      const token = await getAccessToken();
+      const response = await fetch('/api/nilai-rapor/import', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action, rows: importRows, kelas: importClass, tahun_ajaran: importYear, semester_kode: Number(importSemester), kurikulum: importCurriculum, note: importNote, overwrite: action === 'commit' && importPreview?.counts.update > 0 }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Impor gagal.');
+      if (action === 'preview') setImportPreview(result);
+      else {
+        setImportError(`Impor selesai: ${result.result.students} siswa, ${result.result.created} rekaman baru, ${result.result.updated} diperbarui, ${result.result.changed} nilai berubah.`);
+        setImportPreview(null);
+        setImportRows(null);
+      }
+    } catch (error) {
+      const issues = error.invalid || error.conflicts;
+      setImportError(issues?.length ? `${error.message} ${issues.slice(0, 8).map((issue) => `Baris ${issue.row || ''}: ${issue.reason || issue.status}`).join('; ')}` : error.message);
+      setImportPreview(null);
+    } finally { setImportBusy(false); }
+  };
 
   useEffect(() => {
     if (!isMurid || !printData || !printRequested) return undefined;
@@ -1078,6 +1107,37 @@ export default function NilaiRaporPage() {
             {isWaliKelas ? user?.rombel : user?.role === 'Guru Mapel' ? 'Kelas yang diajar' : 'Kelas 1A s.d. 6B'}
           </p>
         </div>
+
+        {user?.role === 'Admin' && <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/10">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h2 className="font-bold text-slate-800 dark:text-white">Impor nilai massal</h2><p className="text-xs text-slate-600 dark:text-slate-300">Satu baris Excel per siswa; rekaman semester baru akan dibuat otomatis.</p></div>
+            <button type="button" onClick={() => setImportOpen((open) => !open)} className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white">{importOpen ? 'Tutup impor' : 'Buka impor'}</button>
+          </div>
+          {importOpen && <div className="mt-4 space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="text-xs font-semibold">Tahun ajaran<input value={importYear} onChange={(e) => setImportYear(e.target.value)} placeholder="2026/2027" className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900" /></label>
+              <label className="text-xs font-semibold">Semester<select value={importSemester} onChange={(e) => setImportSemester(e.target.value)} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900"><option value="1">Ganjil</option><option value="2">Genap</option></select></label>
+              <label className="text-xs font-semibold">Kelas<select value={importClass} onChange={(e) => setImportClass(e.target.value)} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900">{CLASSES_LATIN.map((name) => <option key={name}>{name}</option>)}</select></label>
+              <label className="text-xs font-semibold">Kurikulum<select value={importCurriculum} onChange={(e) => setImportCurriculum(e.target.value)} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900"><option>Kurikulum Merdeka</option><option>K13</option></select></label>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={downloadImportTemplate} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold dark:bg-slate-900">Unduh template</button>
+              <label className="cursor-pointer rounded-lg bg-slate-700 px-3 py-2 text-sm font-semibold text-white">Pilih Excel<input type="file" accept=".xlsx,.xls" onChange={readImportFile} className="sr-only" /></label>
+              {importRows && <span className="self-center text-sm">{importRows.length} siswa dimuat</span>}
+            </div>
+            {importRows && <>
+              <textarea value={importNote} onChange={(e) => setImportNote(e.target.value)} maxLength={500} placeholder="Catatan impor (opsional)" className="w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900" />
+              <button type="button" disabled={importBusy} onClick={() => submitImport('preview')} className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{importBusy ? 'Memproses…' : 'Validasi & pratinjau'}</button>
+            </>}
+            {importPreview && <div className="space-y-3 rounded-lg border bg-white p-3 dark:bg-slate-900">
+              <p className="text-sm font-semibold">{importPreview.counts.total} siswa · {importPreview.counts.new} rekaman baru · {importPreview.counts.update} akan diperbarui · {importPreview.counts.conflicts} konflik</p>
+              {importPreview.counts.missing > 0 && <p className="text-xs text-amber-700">{importPreview.counts.missing} siswa aktif lain di {importClass} tidak tercantum dalam file; hanya siswa di pratinjau yang diproses.</p>}
+              <div className="max-h-64 overflow-auto"><table className="w-full text-xs"><thead><tr><th className="p-2 text-left">NISN</th><th className="p-2 text-left">Nama</th><th className="p-2 text-left">Kelas</th><th className="p-2 text-left">Status</th><th className="p-2 text-left">Nilai terisi</th></tr></thead><tbody>{importPreview.preview.map((row) => <tr key={row.nisn} className="border-t"><td className="p-2">{row.nisn}</td><td className="p-2">{row.nama || '—'}</td><td className="p-2">{row.kelas || '—'}</td><td className="p-2">{row.status}</td><td className="p-2">{Object.keys(row.grades).length}</td></tr>)}</tbody></table></div>
+              <button type="button" disabled={importBusy || importPreview.counts.conflicts > 0} onClick={() => { const message = `Konfirmasi impor ${importPreview.counts.total} siswa? ${importPreview.counts.update} rekaman lama akan ditimpa.`; if (window.confirm(message)) submitImport('commit'); }} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Konfirmasi impor atomik</button>
+            </div>}
+            {importError && <p role="status" className="text-sm text-red-700">{importError}</p>}
+          </div>}
+        </section>}
 
         {/* Filter Bar */}
         <div className="flex flex-wrap items-center gap-3 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-white/10">
