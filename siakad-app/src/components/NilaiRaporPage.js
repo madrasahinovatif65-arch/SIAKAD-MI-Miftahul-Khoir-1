@@ -512,7 +512,7 @@ function PrintTranscript({ data, onClose }) {
       {/* Toolbar (non-print) */}
       <div className="print:hidden w-full flex items-center justify-between px-6 py-3 border-b border-slate-200 bg-white dark:bg-slate-900 dark:border-white/10">
         <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">
-          Preview Transkrip Sementara (F4) — klik Cetak atau tekan Ctrl+P
+          Preview Transkrip (F4) — klik Cetak atau tekan Ctrl+P
         </span>
         <div className="flex gap-2">
           <button
@@ -545,7 +545,7 @@ function PrintTranscript({ data, onClose }) {
           }}
         >
           {/* KOP Madrasah */}
-          <div className="transkrip-header" style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '6px' }}>
+          <div className="transkrip-header transkrip-header-first" style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '6px' }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.png" alt="Logo MI" style={{ width: '60px', height: '60px', objectFit: 'contain' }} />
             <div style={{ flex: 1, textAlign: 'center' }}>
@@ -574,7 +574,7 @@ function PrintTranscript({ data, onClose }) {
                 letterSpacing: '0.8px',
               }}
             >
-              Rekap Transkrip Riwayat Nilai Rapor Sementara
+              Rekap Transkrip Riwayat Nilai Rapor
             </div>
             <div style={{ fontSize: '8.5pt', marginTop: '2px' }}>
               Tahun Pelajaran 2022/2023 s.d. 2025/2026 (Status Aktif TP 2026/2027)
@@ -597,13 +597,33 @@ function PrintTranscript({ data, onClose }) {
               Belum memiliki riwayat nilai rapor dari semester sebelumnya.
             </div>
           ) : semesterPages.map((pageSemesters, pageIndex) => (
-            <section key={pageIndex} className={pageIndex ? 'transkrip-page-break' : ''}>
+            <section key={pageIndex} className={`transkrip-semester-page${pageIndex ? ' transkrip-page-break' : ''}`}>
+              {pageIndex > 0 && (
+                <>
+                  <div className="transkrip-header transkrip-header-repeat" style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '6px' }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/logo.png" alt="Logo MI" style={{ width: '60px', height: '60px', objectFit: 'contain' }} />
+                    <div style={{ flex: 1, textAlign: 'center' }}>
+                      <div style={{ fontSize: '9pt' }}>YAYASAN NU MIFTAKHUL KHOIR DAMARJATI</div>
+                      <div style={{ fontSize: '15pt', fontWeight: 'bold', color: '#15803d', lineHeight: 1.2 }}>MI MIFTAHUL KHOIR 1 KARANGREJO</div>
+                      <div style={{ fontSize: '8pt' }}>NPSN: 60716857 | Jl. Sumber Keling No. 11, Dsn. Krajan, Ds. Karangrejo, Kec. Purwosari, Kabupaten Pasuruan</div>
+                    </div>
+                  </div>
+                  <div className="transkrip-header transkrip-header-repeat-rules" aria-hidden="true">
+                    <hr style={{ borderTop: '2.5px solid #15803d', marginBottom: '3px' }} />
+                    <hr style={{ borderTop: '1px solid #15803d', marginBottom: '10px' }} />
+                  </div>
+                  <div style={{ textAlign: 'center', marginBottom: '8px' }}>
+                    <strong style={{ fontSize: '10pt' }}>Rekap Transkrip Riwayat Nilai Rapor</strong>
+                    <div style={{ fontSize: '8pt' }}>Tahun Pelajaran 2022/2023 s.d. 2025/2026 (Status Aktif TP 2026/2027)</div>
+                  </div>
+                </>
+              )}
               <div style={{ textAlign: 'center', fontWeight: 'bold', margin: '0 0 6px', fontSize: '10pt' }}>
                 TRANSKRIP NILAI — SEMESTER {pageSemesters[0].number}–{pageSemesters[5].number}
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', marginBottom: '6px', fontSize: '8pt' }}>
-                <span><strong>Nama:</strong> {student.nama_siswa} &nbsp; <strong>NISN:</strong> {student.nisn}</span>
-                <span><strong>Kelas:</strong> {student.kelas_2026_2027}</span>
+              <div style={{ marginBottom: '6px', fontSize: '8pt' }}>
+                <strong>Nama:</strong> {student.nama_siswa} &nbsp; <strong>NISN:</strong> {student.nisn}
               </div>
               <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: '8pt' }}>
                 <thead>
@@ -649,13 +669,13 @@ function PrintTranscript({ data, onClose }) {
       {/* Print styles */}
       <style>{`
         @media print {
-          @page { size: 215mm 330mm; margin: 35mm 0 0; }
+          @page { size: 215mm 330mm; margin: 10mm 0; }
           body { background: #fff !important; }
-          #cetak-transkrip { margin: 0 !important; padding: 0 15mm 18mm !important; box-shadow: none !important; width: 215mm !important; }
-          #cetak-transkrip .transkrip-header { position: fixed; top: -30mm; left: 15mm; right: 15mm; margin: 0 !important; }
-          #cetak-transkrip .transkrip-header-rules { top: 5mm; display: block; }
-          #cetak-transkrip .transkrip-header img { width: 60px !important; height: 60px !important; }
+          #cetak-transkrip { margin: 0 !important; padding: 0 15mm !important; box-shadow: none !important; width: 215mm !important; min-height: 0 !important; }
+          #cetak-transkrip .transkrip-header { margin: 0 0 4px !important; }
+          #cetak-transkrip .transkrip-header img { width: 50px !important; height: 50px !important; }
           #cetak-transkrip .transkrip-page-break { break-before: page; page-break-before: always; }
+          #cetak-transkrip .transkrip-page-break .transkrip-header { margin-top: 0 !important; }
           #cetak-transkrip .transkrip-signature { break-inside: avoid; page-break-inside: avoid; }
         }
       `}</style>
