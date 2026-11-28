@@ -19,7 +19,7 @@ export async function POST(request) {
   if (auth.response) return auth.response;
   try {
     const body = await request.json();
-    const { action, rows, kelas, tahun_ajaran: year, semester_kode: semester, kurikulum, note = '', overwrite = false } = body;
+    const { action, rows, tahun_ajaran: year, semester_kode: semester, kurikulum, note = '', overwrite = false } = body;
     if (!Array.isArray(rows) || rows.length < 1 || rows.length > 1000 || !/^\d{4}\/\d{4}$/.test(year || '') || ![1, 2].includes(Number(semester)) || !['K13', 'Kurikulum Merdeka'].includes(kurikulum)) return NextResponse.json({ error: 'Parameter atau jumlah baris tidak valid.' }, { status: 400 });
     const seen = new Set();
     const templateSubjects = new Set(Object.keys(rows[0]?.grades || {}));
@@ -27,6 +27,8 @@ export async function POST(request) {
     const invalid = [];
     for (const [index, row] of rows.entries()) {
       const nisn = String(row.nisn || '').trim();
+      const kelas = String(row.kelas || '').trim();
+      if (!/^Kelas [1-6][AB]$/.test(kelas)) invalid.push({ row: index + 2, reason: 'Rombel wajib format Kelas 1A s.d. Kelas 6B' });
       if (!/^\d{10}$/.test(nisn) || seen.has(nisn)) invalid.push({ row: index + 2, reason: seen.has(nisn) ? 'NISN duplikat' : 'NISN harus 10 digit' });
       seen.add(nisn);
       const values = Object.entries(row.grades || {});
@@ -39,28 +41,27 @@ export async function POST(request) {
     const { data: students, error: studentError } = await supabase.from('students').select('student_id,nisn,nama_siswa,kelas_2026_2027,status_2026_2027').in('nisn', nisns);
     if (studentError) throw studentError;
     const studentByNisn = new Map((students || []).map((student) => [student.nisn, student]));
-    const { data: classStudents, error: classError } = await supabase.from('students').select('nisn').eq('kelas_2026_2027', kelas).eq('status_2026_2027', 'Aktif');
-    if (classError) throw classError;
-    const missingClassStudents = (classStudents || []).filter((student) => !seen.has(student.nisn));
     const { data: grades, error: gradeError } = await supabase.from('student_semester_grades').select('student_id,nisn,tahun_ajaran,semester_kode,kurikulum').in('nisn', nisns).eq('tahun_ajaran', year).eq('semester_kode', Number(semester));
     if (gradeError) throw gradeError;
     const existing = new Map((grades || []).map((grade) => [grade.nisn, grade]));
     const preview = rows.map((row) => {
       const nisn = String(row.nisn).trim();
       const student = studentByNisn.get(nisn);
-      return { nisn, nama: student?.nama_siswa || null, kelas: student?.kelas_2026_2027 || null, status: !student ? 'siswa tidak ditemukan' : student.status_2026_2027 !== 'Aktif' ? 'siswa tidak aktif' : student.kelas_2026_2027 !== kelas ? 'kelas tidak cocok' : existing.has(nisn) ? existing.get(nisn).kurikulum !== kurikulum ? 'konflik kurikulum' : 'akan diperbarui' : 'rekaman baru', grades: row.grades };
+      const rowClass = String(row.kelas).trim();
+      return { nisn, nama: student?.nama_siswa || null, kelas: student?.kelas_2026_2027 || rowClass, status: !student ? 'siswa tidak ditemukan' : student.status_2026_2027 !== 'Aktif' ? 'siswa tidak aktif' : student.kelas_2026_2027 !== rowClass ? 'kelas tidak cocok' : existing.has(nisn) ? existing.get(nisn).kurikulum !== kurikulum ? 'konflik kurikulum' : 'akan diperbarui' : 'rekaman baru', grades: row.grades };
     });
     const conflicts = preview.filter((row) => ['siswa tidak ditemukan','siswa tidak aktif','kelas tidak cocok','konflik kurikulum'].includes(row.status));
-    if (action === 'preview') return NextResponse.json({ preview, missingClassStudents: missingClassStudents.length, counts: { total: preview.length, new: preview.filter((row) => row.status === 'rekaman baru').length, update: preview.filter((row) => row.status === 'akan diperbarui').length, conflicts: conflicts.length, missing: missingClassStudents.length }, conflicts });
+    const classCounts = Object.fromEntries([...new Set(preview.map((row) => row.kelas))].map((className) => [className, preview.filter((row) => row.kelas === className).length]));
+    if (action === 'preview') return NextResponse.json({ preview, classCounts, counts: { total: preview.length, new: preview.filter((row) => row.status === 'rekaman baru').length, update: preview.filter((row) => row.status === 'akan diperbarui').length, conflicts: conflicts.length }, conflicts });
     if (action !== 'commit') return NextResponse.json({ error: 'Action tidak valid.' }, { status: 400 });
     if (conflicts.length) return NextResponse.json({ error: 'Perbaiki konflik sebelum impor.', conflicts }, { status: 409 });
     const overwrites = preview.filter((row) => row.status === 'akan diperbarui');
     if (overwrites.length && !overwrite) return NextResponse.json({ error: 'Konfirmasi overwrite diperlukan.', conflicts: overwrites.map((row) => ({ nisn: row.nisn, nama: row.nama, status: row.status })) }, { status: 409 });
     const { data, error } = await supabase.rpc('import_student_grade_batch', {
       p_access_token: auth.token, p_actor_user_id: auth.user.id, p_actor_id_user: auth.profile.id_user,
-      p_actor_name: auth.profile.nama, p_class: kelas, p_year: year, p_semester: Number(semester),
+      p_actor_name: auth.profile.nama, p_year: year, p_semester: Number(semester),
       p_curriculum: kurikulum, p_note: String(note).slice(0, 500),
-      p_rows: preview.map((row) => ({ nisn: row.nisn, grades: row.grades })),
+      p_rows: preview.map((row) => ({ nisn: row.nisn, kelas: row.kelas, grades: row.grades })),
     });
     if (error) throw error;
     return NextResponse.json({ ok: true, result: data });

@@ -100,7 +100,7 @@ GRANT SELECT ON public.student_grade_change_logs TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.import_student_grade_batch(
   p_access_token TEXT, p_actor_user_id UUID, p_actor_id_user TEXT, p_actor_name TEXT,
-  p_class TEXT, p_year TEXT, p_semester INT, p_curriculum TEXT, p_note TEXT, p_rows JSONB
+  p_year TEXT, p_semester INT, p_curriculum TEXT, p_note TEXT, p_rows JSONB
 ) RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   jwt_claims JSONB;
@@ -124,26 +124,25 @@ BEGIN
   IF (jwt_claims->>'sub')::UUID IS DISTINCT FROM p_actor_user_id OR NOT EXISTS
     (SELECT 1 FROM master_user WHERE user_id=p_actor_user_id AND role='Admin' AND status_aktif='Aktif') THEN RAISE EXCEPTION 'Hanya Admin aktif yang boleh mengimpor'; END IF;
   IF jsonb_typeof(p_rows) <> 'array' OR jsonb_array_length(p_rows) NOT BETWEEN 1 AND 1000 OR p_semester NOT IN (1,2)
-    OR p_year !~ '^\d{4}/\d{4}$' OR p_curriculum NOT IN ('K13','Kurikulum Merdeka')
-    OR p_class !~ '^Kelas [1-6][AB]$' THEN RAISE EXCEPTION 'Parameter impor tidak valid'; END IF;
+    OR p_year !~ '^\d{4}/\d{4}$' OR p_curriculum NOT IN ('K13','Kurikulum Merdeka') THEN RAISE EXCEPTION 'Parameter impor tidak valid'; END IF;
 
   -- Validate entire file before writing, so one invalid row aborts whole transaction.
   IF (SELECT COUNT(DISTINCT lower(item.value->>'nisn')) FROM jsonb_array_elements(p_rows) item) <> jsonb_array_length(p_rows) THEN RAISE EXCEPTION 'NISN duplikat dalam file'; END IF;
   FOR item IN SELECT value FROM jsonb_array_elements(p_rows) LOOP
-    IF item->>'nisn' IS NULL OR item->>'nisn' !~ '^\d{10}$' OR jsonb_typeof(item->'grades') <> 'object' THEN RAISE EXCEPTION 'Identitas atau struktur nilai tidak valid'; END IF;
-    IF NOT EXISTS (SELECT 1 FROM students WHERE nisn=item->>'nisn' AND kelas_2026_2027=p_class AND status_2026_2027='Aktif') THEN RAISE EXCEPTION 'Siswa % bukan siswa aktif di kelas %', item->>'nisn', p_class; END IF;
+    IF item->>'nisn' IS NULL OR item->>'nisn' !~ '^\d{10}$' OR item->>'kelas' !~ '^Kelas [1-6][AB]$' OR jsonb_typeof(item->'grades') <> 'object' THEN RAISE EXCEPTION 'Identitas, rombel, atau struktur nilai tidak valid'; END IF;
+    IF NOT EXISTS (SELECT 1 FROM students WHERE nisn=item->>'nisn' AND kelas_2026_2027=item->>'kelas' AND status_2026_2027='Aktif') THEN RAISE EXCEPTION 'Siswa % bukan siswa aktif di rombel %', item->>'nisn', item->>'kelas'; END IF;
     FOR pair IN SELECT key,value FROM jsonb_each(item->'grades') LOOP
       IF NOT pair.key = ANY(allowed_subjects) OR (pair.value <> 'null'::JSONB AND ((pair.value #>> '{}') !~ '^\d+(\.\d{1,2})?$' OR (pair.value #>> '{}')::NUMERIC NOT BETWEEN 0 AND 100)) THEN RAISE EXCEPTION 'Nilai/mapel tidak valid untuk NISN %', item->>'nisn'; END IF;
     END LOOP;
   END LOOP;
 
   FOR item IN SELECT value FROM jsonb_array_elements(p_rows) LOOP
-    SELECT * INTO student_row FROM students WHERE nisn=item->>'nisn' AND kelas_2026_2027=p_class AND status_2026_2027='Aktif' FOR UPDATE;
+    SELECT * INTO student_row FROM students WHERE nisn=item->>'nisn' AND kelas_2026_2027=item->>'kelas' AND status_2026_2027='Aktif' FOR UPDATE;
     SELECT * INTO grade_row FROM student_semester_grades WHERE student_id=student_row.student_id AND tahun_ajaran=p_year AND semester_kode=p_semester FOR UPDATE;
     IF NOT FOUND THEN
       INSERT INTO student_semester_grades(student_id,nisn,tahun_ajaran,semester,semester_kode,kelas_historis,tingkat_kelas,rombel,kurikulum)
-      VALUES(student_row.student_id,student_row.nisn,p_year,CASE WHEN p_semester=1 THEN 'Ganjil' ELSE 'Genap' END,p_semester,p_class,
-        substring(p_class from 'Kelas ([1-6])')::INT,substring(p_class from '([AB])$'),p_curriculum) RETURNING * INTO grade_row;
+      VALUES(student_row.student_id,student_row.nisn,p_year,CASE WHEN p_semester=1 THEN 'Ganjil' ELSE 'Genap' END,p_semester,item->>'kelas',
+        substring(item->>'kelas' from 'Kelas ([1-6])')::INT,substring(item->>'kelas' from '([AB])$'),p_curriculum) RETURNING * INTO grade_row;
       created_count := created_count+1;
     ELSE
       updated_count := updated_count+1;
@@ -167,5 +166,5 @@ BEGIN
   END LOOP;
   RETURN jsonb_build_object('students',jsonb_array_length(p_rows),'created',created_count,'updated',updated_count,'changed',changed_count);
 END; $$;
-REVOKE ALL ON FUNCTION public.import_student_grade_batch(TEXT,UUID,TEXT,TEXT,TEXT,TEXT,INT,TEXT,TEXT,JSONB) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.import_student_grade_batch(TEXT,UUID,TEXT,TEXT,TEXT,TEXT,INT,TEXT,TEXT,JSONB) TO service_role;
+REVOKE ALL ON FUNCTION public.import_student_grade_batch(TEXT,UUID,TEXT,TEXT,TEXT,INT,TEXT,TEXT,JSONB) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.import_student_grade_batch(TEXT,UUID,TEXT,TEXT,TEXT,INT,TEXT,TEXT,JSONB) TO service_role;

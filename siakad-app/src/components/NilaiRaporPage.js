@@ -890,7 +890,6 @@ export default function NilaiRaporPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [importYear, setImportYear] = useState('2026/2027');
   const [importSemester, setImportSemester] = useState('1');
-  const [importClass, setImportClass] = useState('Kelas 1A');
   const [importCurriculum, setImportCurriculum] = useState('Kurikulum Merdeka');
   const [importNote, setImportNote] = useState('');
   const [importRows, setImportRows] = useState(null);
@@ -951,7 +950,7 @@ export default function NilaiRaporPage() {
   }, []);
 
   const downloadImportTemplate = () => {
-    const example = { nisn: '1234567890' };
+    const example = { nisn: '1234567890', kelas: 'Kelas 1A' };
     MAPEL_META.forEach(({ key }) => { example[key] = ''; });
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet([example]), 'Nilai');
@@ -977,7 +976,7 @@ export default function NilaiRaporPage() {
           const value = normalized[key];
           if (value !== '') grades[key] = value === null ? null : Number.isFinite(Number(value)) ? Number(value) : value;
         }
-        return { row: index + 2, nisn: String(normalized.nisn ?? '').trim(), grades };
+        return { row: index + 2, nisn: String(normalized.nisn ?? '').trim(), kelas: String(normalized.kelas ?? '').trim(), grades };
       });
       setImportRows(rows);
     } catch (error) { setImportError(error.message); }
@@ -991,7 +990,7 @@ export default function NilaiRaporPage() {
       const token = await getAccessToken();
       const response = await fetch('/api/nilai-rapor/import', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ action, rows: importRows, kelas: importClass, tahun_ajaran: importYear, semester_kode: Number(importSemester), kurikulum: importCurriculum, note: importNote, overwrite: action === 'commit' && importPreview?.counts.update > 0 }),
+        body: JSON.stringify({ action, rows: importRows, tahun_ajaran: importYear, semester_kode: Number(importSemester), kurikulum: importCurriculum, note: importNote, overwrite: action === 'commit' && importPreview?.counts.update > 0 }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Impor gagal.');
@@ -1114,10 +1113,9 @@ export default function NilaiRaporPage() {
             <button type="button" onClick={() => setImportOpen((open) => !open)} className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white">{importOpen ? 'Tutup impor' : 'Buka impor'}</button>
           </div>
           {importOpen && <div className="mt-4 space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-3">
               <label className="text-xs font-semibold">Tahun ajaran<input value={importYear} onChange={(e) => setImportYear(e.target.value)} placeholder="2026/2027" className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900" /></label>
               <label className="text-xs font-semibold">Semester<select value={importSemester} onChange={(e) => setImportSemester(e.target.value)} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900"><option value="1">Ganjil</option><option value="2">Genap</option></select></label>
-              <label className="text-xs font-semibold">Kelas<select value={importClass} onChange={(e) => setImportClass(e.target.value)} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900">{CLASSES_LATIN.map((name) => <option key={name}>{name}</option>)}</select></label>
               <label className="text-xs font-semibold">Kurikulum<select value={importCurriculum} onChange={(e) => setImportCurriculum(e.target.value)} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900"><option>Kurikulum Merdeka</option><option>K13</option></select></label>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -1131,7 +1129,7 @@ export default function NilaiRaporPage() {
             </>}
             {importPreview && <div className="space-y-3 rounded-lg border bg-white p-3 dark:bg-slate-900">
               <p className="text-sm font-semibold">{importPreview.counts.total} siswa · {importPreview.counts.new} rekaman baru · {importPreview.counts.update} akan diperbarui · {importPreview.counts.conflicts} konflik</p>
-              {importPreview.counts.missing > 0 && <p className="text-xs text-amber-700">{importPreview.counts.missing} siswa aktif lain di {importClass} tidak tercantum dalam file; hanya siswa di pratinjau yang diproses.</p>}
+              <p className="text-xs text-slate-600">Rombel dalam file: {Object.entries(importPreview.classCounts).map(([name, count]) => `${name} (${count})`).join(', ')}</p>
               <div className="max-h-64 overflow-auto"><table className="w-full text-xs"><thead><tr><th className="p-2 text-left">NISN</th><th className="p-2 text-left">Nama</th><th className="p-2 text-left">Kelas</th><th className="p-2 text-left">Status</th><th className="p-2 text-left">Nilai terisi</th></tr></thead><tbody>{importPreview.preview.map((row) => <tr key={row.nisn} className="border-t"><td className="p-2">{row.nisn}</td><td className="p-2">{row.nama || '—'}</td><td className="p-2">{row.kelas || '—'}</td><td className="p-2">{row.status}</td><td className="p-2">{Object.keys(row.grades).length}</td></tr>)}</tbody></table></div>
               <button type="button" disabled={importBusy || importPreview.counts.conflicts > 0} onClick={() => { const message = `Konfirmasi impor ${importPreview.counts.total} siswa? ${importPreview.counts.update} rekaman lama akan ditimpa.`; if (window.confirm(message)) submitImport('commit'); }} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Konfirmasi impor atomik</button>
             </div>}
