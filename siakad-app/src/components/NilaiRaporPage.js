@@ -485,7 +485,7 @@ function StudentDetailModal({ studentId, onClose, canPrint, onPrint }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Komponen: Halaman Cetak Transkrip F4 (Tanpa NIS, Tanpa NIP, Kota Karangrejo)
 // ─────────────────────────────────────────────────────────────────────────────
-function PrintTranscript({ data, onClose }) {
+function PrintTranscript({ data, onClose, studentCopy = false }) {
   const { student, grades, signers } = data;
   const tanggal = formatTanggalCetak();
   const kepalaNama = signers?.kepalaMadrasah || "Nur Su'ud, S.Pd.I.";
@@ -534,7 +534,7 @@ function PrintTranscript({ data, onClose }) {
       <div className="overflow-y-auto w-full flex-1 flex justify-center bg-gray-100 dark:bg-slate-950 print:bg-white print:block print:overflow-visible">
         <div
           id="cetak-transkrip"
-          className="bg-white print:shadow-none shadow-xl my-6 print:my-0"
+          className={`bg-white print:shadow-none shadow-xl my-6 print:my-0${studentCopy ? ' transkrip-student-copy' : ''}`}
           style={{
             width: '215mm',
             minHeight: '330mm',
@@ -547,13 +547,13 @@ function PrintTranscript({ data, onClose }) {
           {/* KOP Madrasah */}
           <div className="transkrip-header transkrip-header-first" style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '6px' }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.png" alt="Logo MI" style={{ width: '60px', height: '60px', objectFit: 'contain' }} />
+            <img src="/logo.png" alt="Logo MI" style={{ width: '78px', height: '78px', objectFit: 'contain' }} />
             <div style={{ flex: 1, textAlign: 'center' }}>
-              <div style={{ fontSize: '9pt' }}>YAYASAN NU MIFTAKHUL KHOIR DAMARJATI</div>
-              <div style={{ fontSize: '15pt', fontWeight: 'bold', color: '#15803d', lineHeight: 1.2 }}>
+              <div style={{ fontSize: '11pt' }}>YAYASAN NU MIFTAKHUL KHOIR DAMARJATI</div>
+              <div style={{ fontSize: '19pt', fontWeight: 'bold', color: '#15803d', lineHeight: 1.2 }}>
                 MI MIFTAHUL KHOIR 1 KARANGREJO
               </div>
-              <div style={{ fontSize: '8pt' }}>
+              <div style={{ fontSize: '9pt' }}>
                 NPSN: 60716857 | Jl. Sumber Keling No. 11, Dsn. Krajan, Ds. Karangrejo, Kec. Purwosari, Kabupaten Pasuruan
               </div>
             </div>
@@ -602,65 +602,71 @@ function PrintTranscript({ data, onClose }) {
                 <>
                   <div className="transkrip-header transkrip-header-repeat" style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '6px' }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/logo.png" alt="Logo MI" style={{ width: '60px', height: '60px', objectFit: 'contain' }} />
+                    <img src="/logo.png" alt="Logo MI" style={{ width: '78px', height: '78px', objectFit: 'contain' }} />
                     <div style={{ flex: 1, textAlign: 'center' }}>
-                      <div style={{ fontSize: '9pt' }}>YAYASAN NU MIFTAKHUL KHOIR DAMARJATI</div>
-                      <div style={{ fontSize: '15pt', fontWeight: 'bold', color: '#15803d', lineHeight: 1.2 }}>MI MIFTAHUL KHOIR 1 KARANGREJO</div>
-                      <div style={{ fontSize: '8pt' }}>NPSN: 60716857 | Jl. Sumber Keling No. 11, Dsn. Krajan, Ds. Karangrejo, Kec. Purwosari, Kabupaten Pasuruan</div>
+                      <div style={{ fontSize: '11pt' }}>YAYASAN NU MIFTAKHUL KHOIR DAMARJATI</div>
+                      <div style={{ fontSize: '19pt', fontWeight: 'bold', color: '#15803d', lineHeight: 1.2 }}>MI MIFTAHUL KHOIR 1 KARANGREJO</div>
+                      <div style={{ fontSize: '9pt' }}>NPSN: 60716857 | Jl. Sumber Keling No. 11, Dsn. Krajan, Ds. Karangrejo, Kec. Purwosari, Kabupaten Pasuruan</div>
                     </div>
                   </div>
                   <div className="transkrip-header transkrip-header-repeat-rules" aria-hidden="true">
                     <hr style={{ borderTop: '2.5px solid #15803d', marginBottom: '3px' }} />
                     <hr style={{ borderTop: '1px solid #15803d', marginBottom: '10px' }} />
                   </div>
-                  <div style={{ textAlign: 'center', marginBottom: '8px' }}>
-                    <strong style={{ fontSize: '10pt' }}>Rekap Transkrip Riwayat Nilai Rapor</strong>
-                    <div style={{ fontSize: '8pt' }}>Tahun Pelajaran 2022/2023 s.d. 2025/2026 (Status Aktif TP 2026/2027)</div>
+                  <div style={{ textAlign: 'center', marginBottom: '12px' }}>
+                    <strong style={{ fontSize: '12pt' }}>Rekap Transkrip Riwayat Nilai Rapor</strong>
+                    <div style={{ fontSize: '9pt' }}>Tahun Pelajaran 2022/2023 s.d. 2025/2026 (Status Aktif TP 2026/2027)</div>
                   </div>
                 </>
               )}
-              <div style={{ textAlign: 'center', fontWeight: 'bold', margin: '0 0 6px', fontSize: '10pt' }}>
+              <div style={{ textAlign: 'center', fontWeight: 'bold', margin: '0 0 10px', fontSize: '12pt' }}>
                 TRANSKRIP NILAI — SEMESTER {pageSemesters[0].number}–{pageSemesters[5].number}
               </div>
-              <div style={{ marginBottom: '6px', fontSize: '8pt' }}>
+              <div style={{ marginBottom: '10px', fontSize: '10pt' }}>
                 <strong>Nama:</strong> {student.nama_siswa} &nbsp; <strong>NISN:</strong> {student.nisn}
               </div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: '8pt' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: '10pt' }}>
                 <thead>
                   <tr style={{ backgroundColor: '#f0fdf4' }}>
-                    <th style={{ border: '0.5px solid #94a3b8', padding: '4px', textAlign: 'left', width: '34%' }}>Mata Pelajaran</th>
-                    {pageSemesters.map(({ number }) => <th key={number} style={{ border: '0.5px solid #94a3b8', padding: '4px', textAlign: 'center' }}>Sem. {number}</th>)}
+                    <th style={{ border: '0.5px solid #94a3b8', padding: '7px 5px', textAlign: 'left', width: '34%' }}>Mata Pelajaran</th>
+                    {pageSemesters.map(({ number }) => <th key={number} style={{ border: '0.5px solid #94a3b8', padding: '7px 4px', textAlign: 'center' }}>Sem. {number}</th>)}
                   </tr>
                 </thead>
                 <tbody>
                   {subjects.map((subject) => (
                     <tr key={subject.key}>
-                      <td style={{ border: '0.5px solid #94a3b8', padding: '3px 4px' }}>{subject.label}</td>
+                      <td style={{ border: '0.5px solid #94a3b8', padding: '7px 5px' }}>{subject.label}</td>
                       {pageSemesters.map(({ number, grade }) => (
-                        <td key={number} style={{ border: '0.5px solid #94a3b8', padding: '3px 2px', textAlign: 'center', fontFamily: 'monospace' }}>
+                        <td key={number} style={{ border: '0.5px solid #94a3b8', padding: '7px 3px', textAlign: 'center', fontFamily: 'monospace' }}>
                           {grade && !isGradeEmptyRecord(grade) ? formatNilai(grade[subject.key]) : '–'}
                         </td>
                       ))}
                     </tr>
                   ))}
                   <tr style={{ fontWeight: 'bold', backgroundColor: '#f0fdf4' }}>
-                    <td style={{ border: '0.5px solid #94a3b8', padding: '3px 4px' }}>Rata-Rata Semester</td>
+                    <td style={{ border: '0.5px solid #94a3b8', padding: '7px 5px' }}>Rata-Rata Semester</td>
                     {pageSemesters.map(({ number, grade }) => (
-                      <td key={number} style={{ border: '0.5px solid #94a3b8', padding: '3px 2px', textAlign: 'center', fontFamily: 'monospace' }}>
+                      <td key={number} style={{ border: '0.5px solid #94a3b8', padding: '7px 3px', textAlign: 'center', fontFamily: 'monospace' }}>
                         {grade ? formatNilai(grade.rata_rata_semester) : '–'}
                       </td>
                     ))}
                   </tr>
                 </tbody>
               </table>
-              <div className="transkrip-signature" style={{ marginTop: '10px', display: 'flex', justifyContent: 'flex-end', fontSize: '8pt', pageBreakInside: 'avoid' }}>
-                <div style={{ textAlign: 'center', width: '44%' }}>
-                  <div>Karangrejo, {tanggal}</div>
-                  <div>Mengetahui Kepala Madrasah,</div>
-                  <div style={{ height: '38px' }} />
-                  <strong><u>{kepalaNama}</u></strong>
+              {studentCopy ? (
+                <div className="transkrip-electronic-note">
+                  Dokumen diterbitkan secara elektronik oleh SIAKAD MI Miftahul Khoir 1 dan tidak memerlukan tanda tangan basah.
                 </div>
-              </div>
+              ) : (
+                <div className="transkrip-signature" style={{ marginTop: '18px', display: 'flex', justifyContent: 'flex-end', fontSize: '10pt', pageBreakInside: 'avoid' }}>
+                  <div style={{ textAlign: 'center', width: '44%' }}>
+                    <div>Karangrejo, {tanggal}</div>
+                    <div>Mengetahui Kepala Madrasah,</div>
+                    <div style={{ height: '55px' }} />
+                    <strong><u>{kepalaNama}</u></strong>
+                  </div>
+                </div>
+              )}
             </section>
           ))}
         </div>
@@ -673,10 +679,13 @@ function PrintTranscript({ data, onClose }) {
           body { background: #fff !important; }
           #cetak-transkrip { margin: 0 !important; padding: 0 15mm !important; box-shadow: none !important; width: 215mm !important; min-height: 0 !important; }
           #cetak-transkrip .transkrip-header { margin: 0 0 4px !important; }
-          #cetak-transkrip .transkrip-header img { width: 50px !important; height: 50px !important; }
+          #cetak-transkrip .transkrip-header img { width: 78px !important; height: 78px !important; }
           #cetak-transkrip .transkrip-page-break { break-before: page; page-break-before: always; }
           #cetak-transkrip .transkrip-page-break .transkrip-header { margin-top: 0 !important; }
           #cetak-transkrip .transkrip-signature { break-inside: avoid; page-break-inside: avoid; }
+          #cetak-transkrip.transkrip-student-copy .transkrip-semester-page { position: relative; isolation: isolate; }
+          #cetak-transkrip.transkrip-student-copy .transkrip-semester-page::before { content: 'SALINAN RESMI — SIAKAD MI MIFTAHUL KHOIR 1'; position: absolute; z-index: -1; top: 48%; left: 8%; width: 84%; color: rgba(15, 118, 110, 0.12); font: bold 22pt Arial, sans-serif; text-align: center; transform: rotate(-28deg); pointer-events: none; }
+          #cetak-transkrip .transkrip-electronic-note { margin-top: 22px; text-align: center; font-size: 8pt; font-style: italic; }
         }
       `}</style>
     </div>
@@ -882,6 +891,12 @@ export default function NilaiRaporPage() {
 
             {muridData.grades?.length > 0 ? (
               <>
+                <div className="flex justify-end">
+                  <button type="button" onClick={() => setPrintData(muridData)} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                    <Icon d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z" className="h-4 w-4" />
+                    Cetak Transkrip (F4)
+                  </button>
+                </div>
                 <TrendChart chartData={muridData.chartData} />
                 <div className="space-y-4">
                   <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
@@ -1029,7 +1044,7 @@ export default function NilaiRaporPage() {
       )}
 
       {printData && (
-        <PrintTranscript data={printData} onClose={() => setPrintData(null)} />
+        <PrintTranscript data={printData} onClose={() => setPrintData(null)} studentCopy={isMurid} />
       )}
     </>
   );
