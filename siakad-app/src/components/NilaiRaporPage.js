@@ -580,6 +580,11 @@ function StudentDetailModal({ studentId, onClose, canPrint, onPrint, canEdit = f
 function PrintTranscript({ data, onClose, studentCopy = false }) {
   const { student, grades, signers } = data;
   const tanggal = formatTanggalCetak();
+  const issuedAt = new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'long',
+    timeStyle: 'medium',
+    timeZone: 'Asia/Jakarta',
+  }).format(new Date());
   const kepalaNama = signers?.kepalaMadrasah || "Nur Su'ud, S.Pd.I.";
   const subjects = [...new Set(grades.flatMap((grade) =>
     getActiveSubjectsForGrade(grade).map(({ key, label }) => JSON.stringify([key, label]))
@@ -719,7 +724,8 @@ function PrintTranscript({ data, onClose, studentCopy = false }) {
                 TRANSKRIP NILAI — SEMESTER {pageSemesters[0].number}–{pageSemesters[5].number}
               </div>
               <div style={{ marginBottom: '10px', fontSize: '10pt' }}>
-                <strong>Nama:</strong> {student.nama_siswa} &nbsp; <strong>NISN:</strong> {student.nisn}
+                <div><strong>Nama:</strong> {student.nama_siswa}</div>
+                <div><strong>NISN:</strong> {student.nisn}</div>
               </div>
               <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: '10pt' }}>
                 <thead>
@@ -751,7 +757,7 @@ function PrintTranscript({ data, onClose, studentCopy = false }) {
               </table>
               {studentCopy ? (
                 <div className="transkrip-electronic-note">
-                  Dokumen diterbitkan secara elektronik oleh SIAKAD MI Miftahul Khoir 1 dan tidak memerlukan tanda tangan basah.
+                  Dokumen diterbitkan secara elektronik oleh SIAKAD MI Miftahul Khoir 1 pada {issuedAt} WIB dan tidak memerlukan tanda tangan basah.
                 </div>
               ) : (
                 <div className="transkrip-signature" style={{ marginTop: '18px', display: 'flex', justifyContent: 'flex-end', fontSize: '10pt', pageBreakInside: 'avoid' }}>
