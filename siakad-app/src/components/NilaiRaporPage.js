@@ -198,6 +198,47 @@ function TrendChart({ chartData }) {
   );
 }
 
+function SubjectTrendModal({ subject, grades, onClose }) {
+  const history = grades
+    .map((grade) => {
+      const value = grade[subject.key];
+      return {
+        label: `${grade.tahun_ajaran} ${grade.semester}`,
+        value: value === null || value === undefined || value === '' ? null : Number(value),
+      };
+    })
+    .filter(({ value }) => value !== null && Number.isFinite(value));
+  const chartData = {
+    labels: history.map(({ label }) => label),
+    datasets: [{
+      label: subject.label,
+      data: history.map(({ value }) => value),
+      borderColor: 'rgb(16, 185, 129)',
+      backgroundColor: 'rgba(16, 185, 129, 0.12)',
+      tension: 0.3,
+      pointRadius: 5,
+      fill: true,
+    }],
+  };
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section role="dialog" aria-modal="true" aria-labelledby="subject-trend-title" className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-900">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 id="subject-trend-title" className="font-bold text-slate-800 dark:text-white">Tren Nilai {subject.label}</h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">Riwayat nilai per semester</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Tutup grafik" className="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">Tutup</button>
+        </div>
+        {history.length ? (
+          <div className="h-72"><Line data={chartData} options={{ responsive: true, maintainAspectRatio: false, scales: { y: { suggestedMin: 0, suggestedMax: 100 } } }} /></div>
+        ) : <p className="py-10 text-center text-sm text-slate-500">Belum ada riwayat nilai untuk mata pelajaran ini.</p>}
+      </section>
+    </div>
+  );
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Komponen: Empty State Edukatif (Kelas 1 / Belum Ada Riwayat)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -224,7 +265,7 @@ function EmptyGradesState({ message }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Komponen: Tabel Nilai Per Semester
 // ─────────────────────────────────────────────────────────────────────────────
-function SemesterGradeTable({ grade, cumulativeAvg = null }) {
+function SemesterGradeTable({ grade, cumulativeAvg, onSubjectSelect }) {
   if (isGradeEmptyRecord(grade)) {
     return (
       <div className="flex items-start gap-3 px-4 py-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 rounded-xl text-amber-800 dark:text-amber-300 text-sm">
@@ -289,7 +330,9 @@ function SemesterGradeTable({ grade, cumulativeAvg = null }) {
                   <span className="ml-1.5 text-xs text-slate-400">({subj.short})</span>
                 </td>
                 <td className="px-3 py-2 text-center font-mono font-semibold text-slate-800 dark:text-white">
-                  {formatNilai(subj.nilai)}
+                  <button type="button" disabled={subj.nilai === null || subj.nilai === undefined || subj.nilai === ''} onClick={() => onSubjectSelect?.(subj)} className="rounded px-2 py-1 text-emerald-700 underline decoration-dotted underline-offset-4 hover:bg-emerald-50 disabled:cursor-default disabled:text-slate-800 disabled:no-underline dark:text-emerald-300 dark:disabled:text-white dark:hover:bg-emerald-900/30" title="Lihat tren nilai mata pelajaran">
+                    {formatNilai(subj.nilai)}
+                  </button>
                 </td>
               </tr>
             ))}
@@ -787,6 +830,7 @@ export default function NilaiRaporPage() {
   const [selectedStudentId, setSelectedStudentId] = useState(null);
   const [printData, setPrintData] = useState(null);
   const [muridActiveSem, setMuridActiveSem] = useState(0);
+  const [selectedSubject, setSelectedSubject] = useState(null);
 
   const debounceRef = useRef(null);
   useEffect(() => {
@@ -889,6 +933,7 @@ export default function NilaiRaporPage() {
                     <SemesterGradeTable
                       grade={muridData.grades[muridActiveSem]}
                       cumulativeAvg={muridData.student?.rata_rata_kumulatif}
+                      onSubjectSelect={setSelectedSubject}
                     />
                   )}
                 </div>
@@ -898,6 +943,7 @@ export default function NilaiRaporPage() {
             )}
           </>
         )}
+        {selectedSubject && <SubjectTrendModal subject={selectedSubject} grades={muridData.grades} onClose={() => setSelectedSubject(null)} />}
       </div>
     );
   }
