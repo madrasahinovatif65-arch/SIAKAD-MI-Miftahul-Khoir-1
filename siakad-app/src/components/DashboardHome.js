@@ -144,12 +144,16 @@ export default function DashboardHome() {
     if (user.role === 'Murid') {
       // Filter status di DB: hanya ambil non-hadir agar payload lebih kecil
       const { data: absenMurid } = await supabase
-        .from('view_rekap_kehadiran_murid_final')
-        .select('status, tanggal')
-        .eq('id_murid', user.id_user)
-        .in('status', ['Sakit', 'Izin', 'Alfa', 'Alpa'])
-        .gte('tanggal', calcStart)
-        .lte('tanggal', today);
+        .rpc('get_rekap_kehadiran_murid', {
+          p_tgl_mulai: calcStart,
+          p_tgl_akhir: today,
+          p_rombel: null,
+          p_id_murid: user.id_user,
+        })
+        .then(res => ({
+          ...res,
+          data: (res.data || []).filter(r => ['Sakit', 'Izin', 'Alfa', 'Alpa'].includes(r.status)),
+        }));
 
       let s = 0, i = 0, a = 0;
       (absenMurid || []).forEach(ab => {
@@ -221,23 +225,33 @@ export default function DashboardHome() {
 
         // Kepala: tap mandiri guru hari ini
         isKepala
-          ? supabase.from('view_rekap_kehadiran_guru_final')
-              .select('id_guru, metode').eq('tanggal', today)
+          ? supabase.rpc('get_rekap_kehadiran_guru', {
+              p_tgl_mulai: today,
+              p_tgl_akhir: today,
+              p_id_guru: null,
+            })
           : Promise.resolve({ data: [] }),
 
         // Kepala: tap mandiri murid hari ini
         isKepala
-          ? supabase.from('view_rekap_kehadiran_murid_final')
-              .select('id_murid, catatan').eq('tanggal', today)
+          ? supabase.rpc('get_rekap_kehadiran_murid', {
+              p_tgl_mulai: today,
+              p_tgl_akhir: today,
+              p_rombel: null,
+              p_id_murid: null,
+            })
           : Promise.resolve({ data: [] }),
 
         // Wali/Guru: absensi guru sendiri (untuk % kehadiran guru)
         (isWali || isGuru)
-          ? supabase.from('view_rekap_kehadiran_guru_final')
-              .select('status, tanggal')
-              .eq('id_guru', user.id_user)
-              .in('status', ['Sakit', 'Izin', 'Alfa'])
-              .gte('tanggal', calcStart).lte('tanggal', today)
+          ? supabase.rpc('get_rekap_kehadiran_guru', {
+              p_tgl_mulai: calcStart,
+              p_tgl_akhir: today,
+              p_id_guru: user.id_user,
+            }).then(res => ({
+              ...res,
+              data: (res.data || []).filter(r => ['Sakit', 'Izin', 'Alfa'].includes(r.status)),
+            }))
           : Promise.resolve({ data: [] }),
 
         // Wali Kelas: daftar murid rombel (untuk hitung % kehadiran murid)
@@ -312,16 +326,25 @@ export default function DashboardHome() {
 
           // Absensi murid: filter non-hadir di DB untuk kurangi payload
           isWali && nisnList.length > 0
-            ? supabase.from('view_rekap_kehadiran_murid_final')
-                .select('status, tanggal')
-                .in('id_murid', nisnList)
-                .in('status', ['Sakit', 'Izin', 'Alfa', 'Alpa'])
-                .gte('tanggal', calcStart).lte('tanggal', today)
+            ? supabase.rpc('get_rekap_kehadiran_murid', {
+                p_tgl_mulai: calcStart,
+                p_tgl_akhir: today,
+                p_rombel: user.rombel || null,
+                p_id_murid: null,
+              }).then(res => ({
+                ...res,
+                data: (res.data || []).filter(r => nisnList.includes(r.id_murid) && ['Sakit', 'Izin', 'Alfa', 'Alpa'].includes(r.status)),
+              }))
             : isGuru
-              ? supabase.from('view_rekap_kehadiran_murid_final')
-                  .select('status, tanggal')
-                  .in('status', ['Sakit', 'Izin', 'Alfa', 'Alpa'])
-                  .gte('tanggal', calcStart).lte('tanggal', today)
+              ? supabase.rpc('get_rekap_kehadiran_murid', {
+                  p_tgl_mulai: calcStart,
+                  p_tgl_akhir: today,
+                  p_rombel: null,
+                  p_id_murid: null,
+                }).then(res => ({
+                  ...res,
+                  data: (res.data || []).filter(r => ['Sakit', 'Izin', 'Alfa', 'Alpa'].includes(r.status)),
+                }))
               : Promise.resolve({ data: [] }),
 
           // Jumlah murid aktif sekolah (hanya untuk Guru Mapel)
@@ -414,9 +437,12 @@ export default function DashboardHome() {
           supabase.from('master_user')
             .select('id_user', { count: 'exact', head: true })
             .eq('role', 'Murid').eq('status_aktif', 'Aktif'),
-          supabase.from('view_rekap_kehadiran_murid_final')
-            .select('tanggal, status')
-            .in('tanggal', allDates),
+          supabase.rpc('get_rekap_kehadiran_murid', {
+            p_tgl_mulai: allDates[0] < today ? allDates[0] : today,
+            p_tgl_akhir: today,
+            p_rombel: null,
+            p_id_murid: null,
+          }),
         ]);
 
         const totalMuridAktif = totalMuridAktifRes.count || 0;

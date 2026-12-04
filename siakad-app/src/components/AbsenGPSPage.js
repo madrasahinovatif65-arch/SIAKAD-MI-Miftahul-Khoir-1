@@ -24,11 +24,12 @@ export default function AbsenGPSPage() {
 
     // Cek NFC dulu (prioritas)
     const { data: nfcData } = await supabase
-      .from('view_rekap_absensi_nfc')
-      .select('*')
-      .eq('tanggal', today)
-      .eq('id_user', user.id_user)
-      .single();
+      .rpc('get_rekap_absensi_nfc', {
+        p_tgl_mulai: today,
+        p_tgl_akhir: today,
+        p_id_user: user.id_user,
+      })
+      .maybeSingle();
 
     if (nfcData) {
       return { type: 'nfc', data: nfcData, message: `Anda sudah tercatat hadir via NFC hari ini (${formatTimeShort(nfcData.jam_datang) || '-'}). GPS dinonaktifkan.` };

@@ -92,7 +92,7 @@ export function useGeofenceReminder(user) {
           // Cek apakah sudah absen datang (NFC, GPS, atau Verifikasi)
           const [gpsRes, nfcRes, verRes] = await Promise.all([
             supabase.from('log_gps_guru').select('id').eq('tanggal', today).eq('id_guru', user.id_user).single(),
-            supabase.from('view_rekap_absensi_nfc').select('id_user').eq('tanggal', today).eq('id_user', user.id_user).single(),
+            supabase.rpc('get_rekap_absensi_nfc', { p_tgl_mulai: today, p_tgl_akhir: today, p_id_user: user.id_user }).maybeSingle(),
             supabase.from('verifikasi_guru').select('id_guru').eq('tanggal', today).eq('id_guru', user.id_user).single(),
           ]);
           if (gpsRes.data || nfcRes.data || verRes.data) return 'sudah_absen';
@@ -103,7 +103,7 @@ export function useGeofenceReminder(user) {
           // Untuk pulang: cek apakah status GPS sudah 'pulang' atau NFC punya jam_pulang
           const [gpsRes, nfcRes] = await Promise.all([
             supabase.from('log_gps_guru').select('status').eq('tanggal', today).eq('id_guru', user.id_user).single(),
-            supabase.from('view_rekap_absensi_nfc').select('jam_pulang').eq('tanggal', today).eq('id_user', user.id_user).single(),
+            supabase.rpc('get_rekap_absensi_nfc', { p_tgl_mulai: today, p_tgl_akhir: today, p_id_user: user.id_user }).maybeSingle(),
           ]);
           const sudahPulangGPS = gpsRes.data?.status?.toLowerCase() === 'pulang';
           const sudahPulangNFC = !!nfcRes.data?.jam_pulang;

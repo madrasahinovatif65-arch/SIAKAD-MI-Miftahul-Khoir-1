@@ -54,7 +54,7 @@ export async function GET() {
     // 2. Cari guru yang SUDAH absen datang hari ini (GPS, NFC, atau Verifikasi)
     const [gpsRes, nfcRes, verRes] = await Promise.all([
       supabase.from('log_gps_guru').select('id_guru').eq('tanggal', tanggalIni).in('id_guru', allGuruIds),
-      supabase.from('view_rekap_absensi_nfc').select('id_user').eq('tanggal', tanggalIni).in('id_user', allGuruIds),
+      supabase.rpc('get_rekap_absensi_nfc', { p_tgl_mulai: tanggalIni, p_tgl_akhir: tanggalIni, p_id_user: null }),
       supabase.from('verifikasi_guru').select('id_guru').eq('tanggal', tanggalIni).in('id_guru', allGuruIds),
     ]);
 

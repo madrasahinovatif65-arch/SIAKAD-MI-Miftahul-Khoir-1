@@ -37,7 +37,7 @@ export async function POST(request) {
     // 2. Ambil data murid aktif dan data NFC hari itu
     const [{ data: murid }, { data: nfc }] = await Promise.all([
       supabase.from('master_user').select('*').eq('role', 'Murid').eq('status_aktif', 'Aktif'),
-      supabase.from('view_rekap_absensi_nfc').select('*').eq('tanggal', targetDate).eq('role', 'Murid')
+      supabase.rpc('get_rekap_absensi_nfc', { p_tgl_mulai: targetDate, p_tgl_akhir: targetDate, p_id_user: null, p_role: 'Murid' })
     ]);
 
     if (!murid || murid.length === 0) {

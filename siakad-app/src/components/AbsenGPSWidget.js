@@ -34,7 +34,7 @@ export default function AbsenGPSWidget() {
 
     const [gpsRes, nfcRes, verRes] = await Promise.all([
       supabase.from('log_gps_guru').select('*').eq('tanggal', today).eq('id_guru', user.id_user).single(),
-      supabase.from('view_rekap_absensi_nfc').select('*').eq('tanggal', today).eq('id_user', user.id_user).single(),
+      supabase.rpc('get_rekap_absensi_nfc', { p_tgl_mulai: today, p_tgl_akhir: today, p_id_user: user.id_user }).maybeSingle(),
       supabase.from('verifikasi_guru').select('*').eq('tanggal', today).eq('id_guru', user.id_user).single()
     ]);
 

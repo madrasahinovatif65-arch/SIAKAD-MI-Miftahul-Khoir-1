@@ -78,8 +78,13 @@ export default function RekapPage() {
         currentDate.setDate(currentDate.getDate() + 1);
     }
 
-    // 3. Ambil data absensi dari view
-    const { data: absensi } = await supabase.from('view_rekap_kehadiran_murid_final').select('*').gte('tanggal', tglMulai).lte('tanggal', tglAkhir);
+    // 3. Ambil data absensi dari RPC
+    const { data: absensi } = await supabase.rpc('get_rekap_kehadiran_murid', {
+      p_tgl_mulai: tglMulai,
+      p_tgl_akhir: tglAkhir,
+      p_rombel: null,
+      p_id_murid: null,
+    });
 
     // 4. Proses rekap (Auto-Hadir)
     const rekap = {};

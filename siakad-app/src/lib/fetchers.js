@@ -43,10 +43,12 @@ export const fetchPresensiData = async ([_key, rombel, tanggal]) => {
   if (rombel !== 'Semua') muridQuery = muridQuery.eq('rombel', rombel);
   const { data: murid } = await muridQuery;
 
-  const { data: viewData } = await supabase
-    .from('view_rekap_kehadiran_murid_final')
-    .select('*')
-    .eq('tanggal', tanggal);
+  const { data: viewData } = await supabase.rpc('get_rekap_kehadiran_murid', {
+    p_tgl_mulai: tanggal,
+    p_tgl_akhir: tanggal,
+    p_rombel: rombel !== 'Semua' ? rombel : null,
+    p_id_murid: null,
+  });
 
   const mergedAbsensi = {};
   
@@ -94,10 +96,11 @@ export const fetchVerifikasiGuru = async ([_key, tanggal]) => {
     .eq('status_aktif', 'Aktif')
     .order('nama');
 
-  const { data: viewData } = await supabase
-    .from('view_rekap_kehadiran_guru_final')
-    .select('*')
-    .eq('tanggal', tanggal);
+  const { data: viewData } = await supabase.rpc('get_rekap_kehadiran_guru', {
+    p_tgl_mulai: tanggal,
+    p_tgl_akhir: tanggal,
+    p_id_guru: null,
+  });
 
   const mergedAbsensi = {};
 

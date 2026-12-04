@@ -90,12 +90,13 @@ export default function BackupPage() {
     setLoading(true); setMessage(null);
     try {
       const { startStr, endStr, filterRombel } = getFilterParams();
-      let query = supabase.from('view_rekap_kehadiran_murid_final').select('*');
-      if (isFiltered) {
-        if (startStr && endStr) query = query.gte('tanggal', startStr).lte('tanggal', endStr);
-        if (filterRombel !== 'Semua') query = query.eq('rombel', filterRombel);
-      }
-      const { data, error } = await query;
+      const todayFallback = new Date().toISOString().split('T')[0];
+      const { data, error } = await supabase.rpc('get_rekap_kehadiran_murid', {
+        p_tgl_mulai: isFiltered && startStr ? startStr : '2026-07-01',
+        p_tgl_akhir: isFiltered && endStr ? endStr : todayFallback,
+        p_rombel: isFiltered && filterRombel !== 'Semua' ? filterRombel : null,
+        p_id_murid: null,
+      });
       if (error) throw error;
 
       const acc = {};
@@ -120,9 +121,12 @@ export default function BackupPage() {
     setLoading(true); setMessage(null);
     try {
       const { startStr, endStr } = getFilterParams();
-      let query = supabase.from('view_rekap_kehadiran_guru_final').select('*');
-      if (isFiltered && startStr && endStr) query = query.gte('tanggal', startStr).lte('tanggal', endStr);
-      const { data, error } = await query;
+      const todayFallback = new Date().toISOString().split('T')[0];
+      const { data, error } = await supabase.rpc('get_rekap_kehadiran_guru', {
+        p_tgl_mulai: isFiltered && startStr ? startStr : '2026-07-01',
+        p_tgl_akhir: isFiltered && endStr ? endStr : todayFallback,
+        p_id_guru: null,
+      });
       if (error) throw error;
 
       const formatted = data.map((item, i) => ({

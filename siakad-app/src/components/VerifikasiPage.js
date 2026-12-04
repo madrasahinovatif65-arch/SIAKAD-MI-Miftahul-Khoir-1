@@ -189,8 +189,12 @@ export default function VerifikasiPage() {
       const { data: activeTeachers } = await supabase.from('master_user').select('id_user').in('role', ['Wali Kelas', 'Guru Mapel', 'Kepala Madrasah']).eq('status_aktif', 'Aktif');
       if (!activeTeachers || activeTeachers.length === 0) throw new Error('Tidak ada guru aktif.');
 
-      // Ambil data view yang sudah ada di rentang tsb
-      const { data: viewData, error: viewError } = await supabase.from('view_rekap_kehadiran_guru_final').select('tanggal, id_guru').gte('tanggal', tglMulaiStr).lte('tanggal', tglAkhirStr);
+      // Ambil data rekap yang sudah ada di rentang tsb via RPC
+      const { data: viewData, error: viewError } = await supabase.rpc('get_rekap_kehadiran_guru', {
+        p_tgl_mulai: tglMulaiStr,
+        p_tgl_akhir: tglAkhirStr,
+        p_id_guru: null,
+      });
       if (viewError) throw viewError;
 
       const viewSet = new Set((viewData || []).map(v => `${v.tanggal}_${v.id_guru}`));

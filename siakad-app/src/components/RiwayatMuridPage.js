@@ -170,14 +170,12 @@ export default function RiwayatMuridPage() {
         .order('tanggal', { ascending: false });
       if (absensiError) throw absensiError;
 
-      // Ambil dari view_rekap_absensi_nfc
-      const { data: nfc, error: nfcError } = await supabase
-        .from('view_rekap_absensi_nfc')
-        .select('*')
-        .eq('id_user', user.id_user)
-        .gte('tanggal', tglMulai)
-        .lte('tanggal', tglAkhir)
-        .order('tanggal', { ascending: false });
+      // Ambil dari RPC get_rekap_absensi_nfc (pushdown tanggal + riwayat ganti RFID)
+      const { data: nfc, error: nfcError } = await supabase.rpc('get_rekap_absensi_nfc', {
+        p_tgl_mulai: tglMulai,
+        p_tgl_akhir: tglAkhir,
+        p_id_user: user.id_user,
+      });
       if (nfcError) throw nfcError;
 
       // Merge: absensi overrides NFC, jam NFC dipertahankan untuk grafik

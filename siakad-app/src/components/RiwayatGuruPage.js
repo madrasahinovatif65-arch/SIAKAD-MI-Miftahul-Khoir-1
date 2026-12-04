@@ -65,12 +65,13 @@ export default function RiwayatGuruPage() {
         .eq('status_aktif', 'Aktif')
         .order('nama');
 
-      // 2. Ambil data dari View
-      const { data: viewData } = await supabase
-        .from('view_rekap_kehadiran_guru_final')
-        .select('*')
-        .gte('tanggal', tglMulai)
-        .lte('tanggal', tglAkhir);
+      // 2. Ambil data dari RPC get_rekap_kehadiran_guru (pushdown tanggal ke FDW NFC)
+      const { data: viewData, error: viewError } = await supabase.rpc('get_rekap_kehadiran_guru', {
+        p_tgl_mulai: tglMulai,
+        p_tgl_akhir: tglAkhir,
+        p_id_guru: null,
+      });
+      if (viewError) throw viewError;
 
       // 3. Proses rekap
       const rekap = {};
@@ -107,13 +108,13 @@ export default function RiwayatGuruPage() {
 
       return { guruList: guruData || [], rekapData: rekap, type: 'rekap', adminName };
     } else {
-      // Guru: riwayat harian
-      const { data: viewData } = await supabase
-        .from('view_rekap_kehadiran_guru_final')
-        .select('*')
-        .eq('id_guru', user.id_user)
-        .gte('tanggal', tglMulai)
-        .lte('tanggal', tglAkhir);
+      // Guru: riwayat harian via RPC get_rekap_kehadiran_guru
+      const { data: viewData, error: viewError } = await supabase.rpc('get_rekap_kehadiran_guru', {
+        p_tgl_mulai: tglMulai,
+        p_tgl_akhir: tglAkhir,
+        p_id_guru: user.id_user,
+      });
+      if (viewError) throw viewError;
 
       const viewMap = new Map((viewData || []).map(v => [v.tanggal, v]));
       const combined = [];
