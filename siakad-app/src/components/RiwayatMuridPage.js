@@ -161,22 +161,24 @@ export default function RiwayatMuridPage() {
     absensiCacheKey,
     async () => {
       // Ambil dari data_absensi
-      const { data: absensi } = await supabase
+      const { data: absensi, error: absensiError } = await supabase
         .from('data_absensi')
         .select('*')
         .eq('nisn', user.id_user)
         .gte('tanggal', tglMulai)
         .lte('tanggal', tglAkhir)
         .order('tanggal', { ascending: false });
+      if (absensiError) throw absensiError;
 
       // Ambil dari view_rekap_absensi_nfc
-      const { data: nfc } = await supabase
+      const { data: nfc, error: nfcError } = await supabase
         .from('view_rekap_absensi_nfc')
         .select('*')
         .eq('id_user', user.id_user)
         .gte('tanggal', tglMulai)
         .lte('tanggal', tglAkhir)
         .order('tanggal', { ascending: false });
+      if (nfcError) throw nfcError;
 
       // Merge: absensi overrides NFC, jam NFC dipertahankan untuk grafik
       const absenMap = {};
