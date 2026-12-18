@@ -22,8 +22,6 @@ export async function POST(request) {
     const { action, rows, tahun_ajaran: year, semester_kode: semester, kurikulum, note = '', overwrite = false } = body;
     if (!Array.isArray(rows) || rows.length < 1 || rows.length > 1000 || !/^\d{4}\/\d{4}$/.test(year || '') || ![1, 2].includes(Number(semester)) || !['K13', 'Kurikulum Merdeka'].includes(kurikulum)) return NextResponse.json({ error: 'Parameter atau jumlah baris tidak valid.' }, { status: 400 });
     const seen = new Set();
-    const templateSubjects = new Set(Object.keys(rows[0]?.grades || {}));
-    if (!templateSubjects.size || rows.some((row) => Object.keys(row.grades || {}).sort().join('|') !== [...templateSubjects].sort().join('|'))) return NextResponse.json({ error: 'Semua baris harus memakai kolom mapel yang sama dan memuat minimal satu mapel.' }, { status: 400 });
     const invalid = [];
     for (const [index, row] of rows.entries()) {
       const nisn = String(row.nisn || '').trim();
