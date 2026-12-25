@@ -1,7 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { getQuickMenuItems } from '@/lib/navigationConfig';
+import { NAV_CONFIG, NAV_GROUP_ORDER, getNavGroup, getQuickMenuItems } from '@/lib/navigationConfig';
 import { supabase } from '@/lib/supabase';
 import { getTodayDate } from '@/lib/dateUtils';
 import useSWR from 'swr';
@@ -40,6 +41,7 @@ const isActiveStudent = (student) => (
 
 export default function DashboardHome() {
   const { user } = useAuth();
+  const [isAllMenuOpen, setIsAllMenuOpen] = useState(false);
   
   // URL deployment APK Gen (Vercel) — hardcoded agar tidak bergantung pada env variable
   const APK_GEN_URL = process.env.NEXT_PUBLIC_APK_GEN_URL || "https://rpm-gen-smoky.vercel.app";
@@ -606,8 +608,85 @@ export default function DashboardHome() {
               </span>
             </Link>
           ))}
+          <button
+            type="button"
+            onClick={() => setIsAllMenuOpen(true)}
+            aria-label="Tampilkan semua menu"
+            className="min-w-0 flex flex-col items-center justify-start gap-2 rounded-xl px-1 py-2 group transition-colors hover:bg-slate-50 dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          >
+            <span className="w-12 h-12 rounded-2xl flex shrink-0 items-center justify-center border border-emerald-200 dark:border-emerald-500/20 bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400 transition-transform group-active:scale-95 shadow-sm">
+              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" strokeWidth={1.7} stroke="currentColor" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h6.75v6.75H3.75zM13.5 6.75h6.75v6.75H13.5zM3.75 15.75h6.75v2.25H3.75zM13.5 15.75h6.75v2.25H13.5z" />
+              </svg>
+            </span>
+            <span className="w-full min-h-[2rem] text-[10px] sm:text-[11px] font-bold text-emerald-700 dark:text-emerald-400 text-center leading-tight line-clamp-2 break-words">
+              Semua Menu
+            </span>
+          </button>
         </div>
       </section>
+      {isAllMenuOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center"
+          role="presentation"
+          onClick={event => {
+            if (event.target === event.currentTarget) setIsAllMenuOpen(false);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="all-menu-title"
+            className="w-full max-h-[92dvh] sm:max-w-2xl bg-slate-50 dark:bg-slate-950 rounded-t-[1.75rem] sm:rounded-[1.75rem] shadow-2xl flex flex-col overflow-hidden"
+          >
+            <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900">
+              <div className="min-w-0">
+                <h2 id="all-menu-title" className="text-lg font-bold text-slate-900 dark:text-white">Semua Menu</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Menu yang tersedia untuk {user.role}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAllMenuOpen(false)}
+                aria-label="Tutup semua menu"
+                className="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m6 6 12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </div>
+            <div className="overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-5">
+              {NAV_GROUP_ORDER.map(groupName => {
+                const groupItems = (NAV_CONFIG[user.role] || []).filter(item => getNavGroup(item, user.role) === groupName);
+                if (!groupItems.length) return null;
+                return (
+                  <section key={groupName} aria-label={groupName}>
+                    <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400 mb-3 px-1">{groupName}</h3>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                      {groupItems.map(menu => (
+                        <Link
+                          key={menu.href}
+                          href={menu.href}
+                          onClick={() => setIsAllMenuOpen(false)}
+                          aria-label={menu.label}
+                          className="min-w-0 min-h-[104px] flex flex-col items-center justify-center gap-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 px-2 py-3 text-center shadow-sm hover:border-emerald-300 dark:hover:border-emerald-500/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                        >
+                          <span className={`w-11 h-11 rounded-xl flex items-center justify-center ${menu.color || 'text-emerald-600 bg-emerald-50 dark:text-emerald-400 dark:bg-emerald-500/10'}`}>
+                            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.6} stroke="currentColor" aria-hidden="true">
+                              <path strokeLinecap="round" strokeLinejoin="round" d={menu.icon} />
+                            </svg>
+                          </span>
+                          <span className="text-[11px] leading-tight font-semibold text-slate-700 dark:text-slate-200 line-clamp-2 break-words">{menu.label}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      )}
       {user.role === 'Murid' ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
           <div className="md:col-span-1 bg-white/80 dark:bg-slate-900/80 backdrop-blur-2xl border border-white/60 dark:border-white/10 rounded-[2rem] p-6 text-center shadow-[0_8px_30px_rgb(0,0,0,0.04)] relative overflow-hidden group">
