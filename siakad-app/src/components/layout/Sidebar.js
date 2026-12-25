@@ -9,6 +9,8 @@ import useSWR from 'swr';
 import { supabase } from '@/lib/supabase';
 import { NAV_CONFIG, NAV_GROUP_ORDER, getNavGroup } from '@/lib/navigationConfig';
 
+const EMPTY_NAV_ITEMS = [];
+
 function NavIcon({ d }) {
   return (
     <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -46,20 +48,18 @@ export default function Sidebar() {
     { refreshInterval: 30000 }
   );
 
-  if (!user) return null;
-
-  const navItems = NAV_CONFIG[user.role] || [];
+  const navItems = NAV_CONFIG[user?.role] || EMPTY_NAV_ITEMS;
   const navGroups = useMemo(() => {
     const grouped = new Map();
     navItems.forEach(item => {
-      const group = getNavGroup(item, user.role);
+      const group = getNavGroup(item, user?.role);
       if (!grouped.has(group)) grouped.set(group, []);
       grouped.get(group).push(item);
     });
     return NAV_GROUP_ORDER
       .filter(group => grouped.has(group))
       .map(group => ({ label: group, items: grouped.get(group) }));
-  }, [navItems, user.role]);
+  }, [navItems, user?.role]);
 
   useEffect(() => {
     const activeGroup = navGroups.find(group => group.items.some(item => isRouteActive(pathname, item.href)));
@@ -67,6 +67,8 @@ export default function Sidebar() {
       setCollapsedGroups(current => current[activeGroup.label] ? { ...current, [activeGroup.label]: false } : current);
     }
   }, [pathname, navGroups]);
+
+  if (!user) return null;
 
   return (
     <aside className={`hidden lg:flex flex-col sticky top-0 h-screen transition-all duration-300 ${isCollapsed ? 'w-20' : 'w-72'} bg-white bg-gradient-to-b from-white via-emerald-50 to-teal-50 dark:from-slate-900 dark:via-[#0a1f1c] dark:to-slate-950 border-r border-slate-200 dark:border-white/10 shadow-lg relative z-50`}>
