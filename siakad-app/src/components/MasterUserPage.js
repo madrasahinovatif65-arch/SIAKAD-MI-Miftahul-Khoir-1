@@ -169,7 +169,7 @@ export default function MasterUserPage() {
   const handleBulkMoveRombel = async () => {
     if (!newRombel) return;
     if (!window.confirm(`Pindahkan ${selectedIds.length} pengguna ke rombel ${newRombel}?`)) return;
-    setLoading(true);
+    setManualLoading(true);
     const { error } = await supabase.from('master_user').update({ rombel: newRombel }).in('id', selectedIds);
     if (error) {
       setMessage({ type: 'error', text: 'Gagal pindah rombel: ' + error.message });
@@ -180,7 +180,7 @@ export default function MasterUserPage() {
       setSelectedIds([]);
       mutate();
     }
-    setLoading(false);
+    setManualLoading(false);
   };
 
   // Photo Upload & Crop Handlers
@@ -396,7 +396,7 @@ export default function MasterUserPage() {
     const file = e.target.files[0];
     if (!file) return;
 
-    setLoading(true);
+    setManualLoading(true);
     const reader = new FileReader();
     reader.onload = async (evt) => {
       try {
@@ -431,7 +431,7 @@ export default function MasterUserPage() {
       } catch (err) {
         setMessage({ type: 'error', text: 'Gagal impor: ' + err.message });
       }
-      setLoading(false);
+      setManualLoading(false);
     };
     reader.readAsBinaryString(file);
     e.target.value = null; // reset input
