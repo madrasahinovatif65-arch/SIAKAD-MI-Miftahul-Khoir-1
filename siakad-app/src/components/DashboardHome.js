@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '@/context/AuthContext';
 import {
   NAV_CONFIG,
@@ -747,9 +748,9 @@ export default function DashboardHome() {
           </button>
         </div>
       </section>
-      {isAllMenuOpen && (
+      {isAllMenuOpen && typeof document !== 'undefined' && createPortal(
         <div
-          className="lg:hidden fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
+          className="lg:hidden fixed inset-0 z-[9999] h-dvh w-full bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
           role="presentation"
           onClick={event => {
             if (event.target === event.currentTarget) closeAllMenu({ popHistory: true, restoreFocus: true });
@@ -762,10 +763,10 @@ export default function DashboardHome() {
             aria-labelledby="all-menu-title"
             className="w-full max-h-[88dvh] sm:max-w-2xl bg-slate-50 dark:bg-slate-950 rounded-t-2xl sm:rounded-2xl border-t sm:border border-slate-200/80 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
+            <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
               <div className="min-w-0">
-                <h2 id="all-menu-title" className="text-base font-semibold text-slate-900 dark:text-white leading-tight">Semua Menu</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Akses menu untuk {user.role}</p>
+                <h2 id="all-menu-title" className="text-base font-semibold text-slate-900 dark:text-white leading-tight truncate">Semua Menu</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">Akses menu untuk {user.role}</p>
               </div>
               <button
                 ref={allMenuCloseRef}
@@ -779,13 +780,13 @@ export default function DashboardHome() {
                 </svg>
               </button>
             </div>
-            <div className="overflow-y-auto overscroll-contain p-4 sm:p-5 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-5 space-y-5">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-5 space-y-5">
               {allMenuGroups.map(group => (
                 <section key={group.label} aria-label={group.label}>
                   <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400 mb-2.5 px-1">
                     {group.label}
                   </h3>
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 min-[380px]:grid-cols-3 sm:grid-cols-4 gap-2.5">
                     {group.items.map(menu => {
                       const isActive = pathname === menu.href || (menu.href !== '/dashboard' && pathname.startsWith(`${menu.href}/`));
                       const iconColor = getMenuColorFallback(menu.href, menuColorByHref);
@@ -822,7 +823,8 @@ export default function DashboardHome() {
               ))}
             </div>
           </section>
-        </div>
+        </div>,
+        document.getElementById('root-portal') || document.body
       )}
       {user.role === 'Murid' ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
