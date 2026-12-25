@@ -248,7 +248,7 @@ export default function Sidebar() {
                   <span className="block truncate">{user.nama}</span>
                   <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{user.role}</span>
                 </span>
-                <svg className={`w-4 h-4 shrink-0 transition-transform ${isAccountMenuOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <svg className={`w-4 h-4 shrink-0 transition-transform ${isAccountMenuOpen ? 'rotate-0' : 'rotate-180'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
                 </svg>
               </>
