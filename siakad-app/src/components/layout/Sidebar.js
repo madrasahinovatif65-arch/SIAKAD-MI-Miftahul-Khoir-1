@@ -135,24 +135,22 @@ export default function Sidebar() {
                   aria-label={group.label}
                 />
               )}
-              {(!isGroupCollapsed || isCollapsed) && (
-                <div id={groupId} className="space-y-1" aria-label={group.label}>
-                  {group.items.map(item => {
-                    const isActive = isRouteActive(pathname, item.href);
-                    return (
-                      <Link key={item.href} href={item.href}
-                        title={isCollapsed ? item.label : ''}
-                        aria-current={isActive ? 'page' : undefined}
-                        className={`w-full flex items-center min-w-0 ${isCollapsed ? 'justify-center p-3.5' : 'gap-3 px-4 py-3'} rounded-xl text-sm font-semibold transition-all duration-200 ${
-                          isActive ? 'bg-emerald-500 text-white shadow-[0_4px_15px_rgba(16,185,129,0.3)]' : 'text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-white/5'
-                        }`}>
-                        <NavIcon d={item.icon} />
-                        {!isCollapsed && <span className="truncate">{item.label}</span>}
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
+              <div id={groupId} hidden={isGroupCollapsed && !isCollapsed} className="space-y-1" aria-label={group.label}>
+                {group.items.map(item => {
+                  const isActive = isRouteActive(pathname, item.href);
+                  return (
+                    <Link key={item.href} href={item.href}
+                      title={isCollapsed ? item.label : ''}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`w-full flex items-center min-w-0 ${isCollapsed ? 'justify-center p-3.5' : 'gap-3 px-4 py-3'} rounded-xl text-sm font-semibold transition-all duration-200 ${
+                        isActive ? 'bg-emerald-500 text-white shadow-[0_4px_15px_rgba(16,185,129,0.3)]' : 'text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-white/5'
+                      }`}>
+                      <NavIcon d={item.icon} />
+                      {!isCollapsed && <span className="truncate">{item.label}</span>}
+                    </Link>
+                  );
+                })}
+              </div>
             </section>
           );
         })}
