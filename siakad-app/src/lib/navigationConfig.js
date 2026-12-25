@@ -186,5 +186,14 @@ export const QUICK_MENU_CONFIG = {
 export const QUICK_MENU_LIMIT = 8;
 
 export function getQuickMenuItems(role) {
-  return (QUICK_MENU_CONFIG[role] || []).slice(0, QUICK_MENU_LIMIT);
+  const allowedRoutes = new Set((NAV_CONFIG[role] || []).map(item => item.href));
+  const seenRoutes = new Set();
+
+  return (QUICK_MENU_CONFIG[role] || [])
+    .filter(item => {
+      if (!allowedRoutes.has(item.href) || seenRoutes.has(item.href)) return false;
+      seenRoutes.add(item.href);
+      return true;
+    })
+    .slice(0, QUICK_MENU_LIMIT);
 }
