@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTheme } from '@/components/EyeCareMode';
 import useSWR from 'swr';
 import { supabase } from '@/lib/supabase';
+import { NAV_GROUP_ORDER, getNavGroup } from '@/lib/navigationConfig';
 
 const NAV_CONFIG = {
   Admin: [
@@ -66,46 +67,7 @@ const NAV_CONFIG = {
   ],
 };
 
-const NAV_GROUP_ORDER = [
-  'Beranda',
-  'Kegiatan Akademik',
-  'Monitoring & Laporan',
-  'Data Master',
-  'Perangkat Pembelajaran',
-  'Komunikasi',
-  'Pengelolaan Sistem',
-  'Layanan Murid',
-];
 
-function getNavGroup(item, role) {
-  const href = item.href;
-  if (href === '/dashboard') return 'Beranda';
-
-  if (role === 'Admin') {
-    if (href.includes('/pengumuman')) return 'Komunikasi';
-    if (['/dashboard/presensi', '/dashboard/jurnal', '/dashboard/jadwal', '/dashboard/kalender'].includes(href)) return 'Kegiatan Akademik';
-    if (['/dashboard/rekap', '/dashboard/riwayat-guru', '/dashboard/nilai-rapor'].includes(href)) return 'Monitoring & Laporan';
-    if (['/dashboard/users', '/dashboard/mapel'].includes(href)) return 'Data Master';
-    if (href.includes('/bank-soal')) return 'Perangkat Pembelajaran';
-    if (['/dashboard/pengaturan', '/dashboard/backup'].includes(href)) return 'Pengelolaan Sistem';
-  }
-
-  if (role === 'Kepala Madrasah') {
-    if (href.includes('/pengumuman')) return 'Komunikasi';
-    if (href === '/dashboard/verifikasi' || ['/dashboard/jurnal', '/dashboard/riwayat-guru', '/dashboard/nilai-rapor', '/dashboard/rekap'].includes(href)) return 'Monitoring & Laporan';
-    if (href.includes('/bank-soal')) return 'Perangkat Pembelajaran';
-    if (['/dashboard/presensi', '/dashboard/jadwal', '/dashboard/kalender'].includes(href)) return 'Kegiatan Akademik';
-  }
-
-  if (role === 'Wali Kelas' || role === 'Guru Mapel') {
-    if (['/dashboard/presensi', '/dashboard/jurnal', '/dashboard/jadwal', '/dashboard/asesmen'].includes(href)) return 'Kegiatan Akademik';
-    if (['/dashboard/rekap', '/dashboard/riwayat-guru', '/dashboard/nilai-rapor'].includes(href)) return 'Monitoring & Laporan';
-    if (href.includes('/bank-soal')) return 'Perangkat Pembelajaran';
-  }
-
-  if (role === 'Murid') return 'Layanan Murid';
-  return 'Kegiatan Akademik';
-}
 
 function NavIcon({ d }) {
   return (
