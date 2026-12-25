@@ -43,6 +43,27 @@ CREATE TABLE IF NOT EXISTS public.riwayat_mutasi_siswa (
 CREATE INDEX IF NOT EXISTS idx_riwayat_mutasi_siswa_id_user_tanggal
   ON public.riwayat_mutasi_siswa (id_user, tanggal_efektif DESC);
 
+-- Perlindungan di level database: data Murid tidak boleh dihapus langsung.
+-- Koreksi data duplikat harus melalui prosedur administrasi khusus.
+CREATE OR REPLACE FUNCTION public.cegah_hapus_master_user_murid()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $
+BEGIN
+  IF OLD.role = 'Murid' THEN
+    RAISE EXCEPTION 'Data siswa tidak boleh dihapus permanen. Gunakan arsip atau proses koreksi administrasi.';
+  END IF;
+  RETURN OLD;
+END;
+$;
+
+DROP TRIGGER IF EXISTS trg_cegah_hapus_master_user_murid ON public.master_user;
+CREATE TRIGGER trg_cegah_hapus_master_user_murid
+  BEFORE DELETE ON public.master_user
+  FOR EACH ROW
+  EXECUTE FUNCTION public.cegah_hapus_master_user_murid();
+
+
 ALTER TABLE public.riwayat_mutasi_siswa ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Admin dapat membaca riwayat mutasi siswa" ON public.riwayat_mutasi_siswa;
