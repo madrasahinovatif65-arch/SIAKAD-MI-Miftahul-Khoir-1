@@ -527,7 +527,7 @@ export default function DashboardHome() {
             total: tapTodayTotal,
           },
           bar: {
-            labels: dates.map(date => date.slice(5)),
+            labels: dates.map(date => `${date.slice(8, 10)}-${date.slice(5, 7)}`),
             datasets: [
               { label: 'Tap NFC', data: dates.map(date => nfcByDate.get(date)?.size || 0), backgroundColor: '#3b82f6', borderRadius: 4 },
               { label: 'GPS', data: dates.map(date => gpsByDate.get(date)?.size || 0), backgroundColor: '#10b981', borderRadius: 4 },
