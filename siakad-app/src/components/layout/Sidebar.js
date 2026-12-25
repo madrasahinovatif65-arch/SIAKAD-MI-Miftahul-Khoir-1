@@ -61,13 +61,6 @@ export default function Sidebar() {
       .map(group => ({ label: group, items: grouped.get(group) }));
   }, [navItems, user?.role]);
 
-  useEffect(() => {
-    const activeGroup = navGroups.find(group => group.items.some(item => isRouteActive(pathname, item.href)));
-    if (activeGroup) {
-      setCollapsedGroups(current => current[activeGroup.label] ? { ...current, [activeGroup.label]: false } : current);
-    }
-  }, [pathname, navGroups]);
-
   if (!user) return null;
 
   return (
@@ -105,7 +98,7 @@ export default function Sidebar() {
       
       <nav aria-label="Navigasi utama" className={`flex-1 min-h-0 ${isCollapsed ? 'px-2' : 'px-4'} py-6 space-y-1.5 overflow-y-auto hide-scrollbar transition-all`}>
         {navGroups.map(group => {
-          const isGroupCollapsed = collapsedGroups[group.label] === true;
+          const isGroupCollapsed = collapsedGroups[group.label] !== false;
           const groupHasActiveItem = group.items.some(item => isRouteActive(pathname, item.href));
           const groupId = getGroupId(group.label);
           return (
@@ -113,10 +106,10 @@ export default function Sidebar() {
               {!isCollapsed ? (
                 <button
                   type="button"
-                  onClick={() => setCollapsedGroups(current => ({ ...current, [group.label]: !current[group.label] }))}
+                  onClick={() => setCollapsedGroups(current => ({ ...current, [group.label]: isGroupCollapsed ? false : true }))}
                   aria-expanded={!isGroupCollapsed}
                   aria-controls={groupId}
-                  className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] transition-colors ${
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2 font-[family-name:var(--font-inter)] text-[10px] font-bold uppercase tracking-[0.14em] transition-colors ${
                     groupHasActiveItem
                       ? 'text-emerald-700 dark:text-emerald-400'
                       : 'text-slate-400 dark:text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-400'
