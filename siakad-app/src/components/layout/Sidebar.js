@@ -3,7 +3,7 @@
 import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTheme } from '@/components/EyeCareMode';
 import useSWR from 'swr';
 import { supabase } from '@/lib/supabase';
@@ -66,6 +66,47 @@ const NAV_CONFIG = {
   ],
 };
 
+const NAV_GROUP_ORDER = [
+  'Beranda',
+  'Kegiatan Akademik',
+  'Monitoring & Laporan',
+  'Data Master',
+  'Perangkat Pembelajaran',
+  'Komunikasi',
+  'Pengelolaan Sistem',
+  'Layanan Murid',
+];
+
+function getNavGroup(item, role) {
+  const href = item.href;
+  if (href === '/dashboard') return 'Beranda';
+
+  if (role === 'Admin') {
+    if (href.includes('/pengumuman')) return 'Komunikasi';
+    if (['/dashboard/presensi', '/dashboard/jurnal', '/dashboard/jadwal', '/dashboard/kalender'].includes(href)) return 'Kegiatan Akademik';
+    if (['/dashboard/rekap', '/dashboard/riwayat-guru', '/dashboard/nilai-rapor'].includes(href)) return 'Monitoring & Laporan';
+    if (['/dashboard/users', '/dashboard/mapel'].includes(href)) return 'Data Master';
+    if (href.includes('/bank-soal')) return 'Perangkat Pembelajaran';
+    if (['/dashboard/pengaturan', '/dashboard/backup'].includes(href)) return 'Pengelolaan Sistem';
+  }
+
+  if (role === 'Kepala Madrasah') {
+    if (href.includes('/pengumuman')) return 'Komunikasi';
+    if (href === '/dashboard/verifikasi' || ['/dashboard/jurnal', '/dashboard/riwayat-guru', '/dashboard/nilai-rapor', '/dashboard/rekap'].includes(href)) return 'Monitoring & Laporan';
+    if (href.includes('/bank-soal')) return 'Perangkat Pembelajaran';
+    if (['/dashboard/presensi', '/dashboard/jadwal', '/dashboard/kalender'].includes(href)) return 'Kegiatan Akademik';
+  }
+
+  if (role === 'Wali Kelas' || role === 'Guru Mapel') {
+    if (['/dashboard/presensi', '/dashboard/jurnal', '/dashboard/jadwal', '/dashboard/asesmen'].includes(href)) return 'Kegiatan Akademik';
+    if (['/dashboard/rekap', '/dashboard/riwayat-guru', '/dashboard/nilai-rapor'].includes(href)) return 'Monitoring & Laporan';
+    if (href.includes('/bank-soal')) return 'Perangkat Pembelajaran';
+  }
+
+  if (role === 'Murid') return 'Layanan Murid';
+  return 'Kegiatan Akademik';
+}
+
 function NavIcon({ d }) {
   return (
     <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -79,6 +120,7 @@ export default function Sidebar() {
   const pathname = usePathname();
   const { isEyeCare, toggleMode } = useTheme();
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState({});
 
   // eslint-disable-next-line react-hooks/rules-of-hooks
   const { data: unreadCount = 0 } = useSWR(
@@ -97,6 +139,24 @@ export default function Sidebar() {
   if (!user) return null;
 
   const navItems = NAV_CONFIG[user.role] || [];
+  const navGroups = useMemo(() => {
+    const grouped = new Map();
+    navItems.forEach(item => {
+      const group = getNavGroup(item, user.role);
+      if (!grouped.has(group)) grouped.set(group, []);
+      grouped.get(group).push(item);
+    });
+    return NAV_GROUP_ORDER
+      .filter(group => grouped.has(group))
+      .map(group => ({ label: group, items: grouped.get(group) }));
+  }, [navItems, user.role]);
+
+  useEffect(() => {
+    const activeGroup = navGroups.find(group => group.items.some(item => item.href === pathname));
+    if (activeGroup) {
+      setCollapsedGroups(current => current[activeGroup.label] ? { ...current, [activeGroup.label]: false } : current);
+    }
+  }, [pathname, navGroups]);
 
   return (
     <aside className={`hidden lg:flex flex-col sticky top-0 h-screen transition-all duration-300 ${isCollapsed ? 'w-20' : 'w-72'} bg-white bg-gradient-to-b from-white via-emerald-50 to-teal-50 dark:from-slate-900 dark:via-[#0a1f1c] dark:to-slate-950 border-r border-slate-200 dark:border-white/10 shadow-lg relative z-50`}>
@@ -129,17 +189,45 @@ export default function Sidebar() {
       </div>
       
       <nav className={`flex-1 ${isCollapsed ? 'px-2' : 'px-4'} py-6 space-y-1.5 overflow-y-auto hide-scrollbar transition-all`}>
-        {navItems.map(item => {
-          const isActive = pathname === item.href;
+        {navGroups.map(group => {
+          const isGroupCollapsed = collapsedGroups[group.label] === true;
+          const groupHasActiveItem = group.items.some(item => pathname === item.href);
           return (
-            <Link key={item.href} href={item.href}
-              title={isCollapsed ? item.label : ''}
-              className={`w-full flex items-center ${isCollapsed ? 'justify-center p-3.5' : 'gap-3 px-4 py-3.5'} rounded-2xl text-sm font-semibold transition-all duration-200 ${
-                isActive ? 'bg-emerald-500 text-white shadow-[0_4px_15px_rgba(16,185,129,0.3)]' : 'text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-white/5'
-              }`}>
-              <NavIcon d={item.icon} />
-              {!isCollapsed && <span>{item.label}</span>}
-            </Link>
+            <section key={group.label} className="mb-3 last:mb-0">
+              {!isCollapsed ? (
+                <button
+                  type="button"
+                  onClick={() => setCollapsedGroups(current => ({ ...current, [group.label]: !current[group.label] }))}
+                  aria-expanded={!isGroupCollapsed}
+                  className="w-full flex items-center justify-between px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+                >
+                  <span>{group.label}</span>
+                  <svg className={`w-3.5 h-3.5 transition-transform ${isGroupCollapsed ? '-rotate-90' : 'rotate-0'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                  </svg>
+                </button>
+              ) : (
+                <div className={`mx-auto mb-2 h-px w-8 ${groupHasActiveItem ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-white/10'}`} title={group.label} />
+              )}
+              {(!isGroupCollapsed || isCollapsed) && (
+                <div className="space-y-1">
+                  {group.items.map(item => {
+                    const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href + '/'));
+                    return (
+                      <Link key={item.href} href={item.href}
+                        title={isCollapsed ? item.label : ''}
+                        aria-current={isActive ? 'page' : undefined}
+                        className={`w-full flex items-center ${isCollapsed ? 'justify-center p-3.5' : 'gap-3 px-4 py-3'} rounded-xl text-sm font-semibold transition-all duration-200 ${
+                          isActive ? 'bg-emerald-500 text-white shadow-[0_4px_15px_rgba(16,185,129,0.3)]' : 'text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-white/5'
+                        }`}>
+                        <NavIcon d={item.icon} />
+                        {!isCollapsed && <span>{item.label}</span>}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
           );
         })}
       </nav>
