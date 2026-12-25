@@ -26,6 +26,8 @@ export default function MasterUserPage() {
   const [studentAction, setStudentAction] = useState(null);
   const [studentActionForm, setStudentActionForm] = useState({ tanggal: new Date().toISOString().slice(0, 10), sekolahTujuan: '', alasan: '', nomorSurat: '', keterangan: '', rombelBaru: '' });
   const [savingStudentAction, setSavingStudentAction] = useState(false);
+  const [studentHistory, setStudentHistory] = useState(null);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
   // Inline Editing
   const [editingCell, setEditingCell] = useState(null); // { id, field }
@@ -60,6 +62,8 @@ export default function MasterUserPage() {
   });
 
   const users = usersData || [];
+  const [manualLoading, setManualLoading] = useState(false);
+  const isBusy = loading || manualLoading;
   
   useEffect(() => {
     if (swrError) setMessage({ type: 'error', text: 'Gagal memuat data: ' + swrError.message });
@@ -150,7 +154,7 @@ export default function MasterUserPage() {
       return;
     }
     if (!window.confirm(`Yakin ingin menghapus ${selectedIds.length} pengguna terpilih? Aksi ini permanen!`)) return;
-    setLoading(true);
+    setManualLoading(true);
     const { error } = await supabase.from('master_user').delete().in('id', selectedIds);
     if (error) {
       setMessage({ type: 'error', text: 'Gagal menghapus: ' + error.message });
@@ -159,7 +163,7 @@ export default function MasterUserPage() {
       setSelectedIds([]);
       mutate();
     }
-    setLoading(false);
+    setManualLoading(false);
   };
 
   const handleBulkMoveRombel = async () => {
@@ -288,6 +292,23 @@ export default function MasterUserPage() {
   const openStudentAction = (student, action) => {
     setStudentAction({ student, action });
     setStudentActionForm({ tanggal: new Date().toISOString().slice(0, 10), sekolahTujuan: '', alasan: '', nomorSurat: '', keterangan: '', rombelBaru: student.rombel && student.rombel !== '-' ? student.rombel : '' });
+  };
+
+  const openStudentHistory = async (student) => {
+    setLoadingHistory(true);
+    try {
+      const { data, error } = await supabase
+        .from('riwayat_mutasi_siswa')
+        .select('jenis_tindakan, tanggal_efektif, rombel_asal, rombel_tujuan, sekolah_tujuan, alasan, nomor_surat, keterangan, dilakukan_oleh, created_at')
+        .eq('id_user', student.id_user)
+        .order('tanggal_efektif', { ascending: false });
+      if (error) throw error;
+      setStudentHistory({ student, records: data || [] });
+    } catch (error) {
+      setMessage({ type: 'error', text: `Gagal memuat riwayat mutasi: ${error.message}. Pastikan migrasi SQL sudah diterapkan.` });
+    } finally {
+      setLoadingHistory(false);
+    }
   };
 
   const submitStudentAction = async () => {
@@ -435,7 +456,7 @@ export default function MasterUserPage() {
         </div>
         <div className="flex gap-2">
           {user?.role === 'Admin' && (
-            <button onClick={exportUsersToExcel} disabled={loading || filteredUsers.length === 0} className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-sm font-semibold transition-colors">
+            <button onClick={exportUsersToExcel} disabled={isBusy || filteredUsers.length === 0} className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-sm font-semibold transition-colors">
               Export Excel
             </button>
           )}
@@ -571,7 +592,7 @@ export default function MasterUserPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-              {loading ? (
+              {isBusy ? (
                 <tr>
                   <td colSpan={6} className="p-12 text-center">
                     <div className="inline-block w-8 h-8 border-4 border-emerald-500/30 border-t-emerald-500 rounded-full animate-spin" />
@@ -731,6 +752,9 @@ export default function MasterUserPage() {
                           {user?.role === 'Admin' && (u.status_siswa || (u.status_aktif === 'Aktif' ? 'Aktif' : 'Nonaktif')) === 'Aktif' && (
                             <button onClick={() => openStudentAction(u, 'mutasi')} className="px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-semibold">Mutasi Keluar</button>
                           )}
+                          {user?.role === 'Admin' && (
+                            <button onClick={() => openStudentHistory(u)} className="px-2 py-1 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 text-[10px] font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">Riwayat</button>
+                          )}
                         </div>
                       ) : (
                         user?.role === 'Admin' ? (
@@ -747,6 +771,38 @@ export default function MasterUserPage() {
           </table>
         </div>
       </div>
+
+      {studentHistory && (
+        <div className="fixed inset-0 z-[125] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+          <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl overflow-hidden">
+            <div className="px-6 py-5 border-b border-slate-100 dark:border-white/10 flex items-center justify-between">
+              <div><h3 className="text-lg font-bold text-slate-800 dark:text-white">Riwayat Status Siswa</h3><p className="text-sm text-slate-500 mt-1">{studentHistory.student.nama} · {studentHistory.student.id_user}</p></div>
+              <button onClick={() => setStudentHistory(null)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white text-xl">×</button>
+            </div>
+            <div className="p-6 max-h-[65vh] overflow-y-auto">
+              {studentHistory.records.length === 0 ? <p className="text-sm text-slate-500 text-center py-8">Belum ada riwayat mutasi atau aktivasi kembali.</p> : (
+                <div className="space-y-3">
+                  {studentHistory.records.map((record, index) => (
+                    <div key={`${record.jenis_tindakan}-${record.tanggal_efektif}-${index}`} className="rounded-2xl border border-slate-200 dark:border-white/10 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2"><span className={`text-xs font-bold px-2.5 py-1 rounded-full ${record.jenis_tindakan === 'MUTASI_KELUAR' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'}`}>{record.jenis_tindakan === 'MUTASI_KELUAR' ? 'Mutasi Keluar' : 'Aktifkan Kembali'}</span><span className="text-xs text-slate-500">{record.tanggal_efektif}</span></div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 text-sm text-slate-600 dark:text-slate-300">
+                        <p>Rombel asal: <b>{record.rombel_asal || '-'}</b></p>
+                        {record.rombel_tujuan && <p>Rombel baru: <b>{record.rombel_tujuan}</b></p>}
+                        {record.sekolah_tujuan && <p className="sm:col-span-2">Sekolah tujuan: <b>{record.sekolah_tujuan}</b></p>}
+                        {record.alasan && <p className="sm:col-span-2">Alasan: {record.alasan}</p>}
+                        {record.nomor_surat && <p className="sm:col-span-2">Nomor surat: {record.nomor_surat}</p>}
+                        {record.keterangan && <p className="sm:col-span-2">Keterangan: {record.keterangan}</p>}
+                        {record.dilakukan_oleh && <p className="sm:col-span-2 text-xs text-slate-400">Diproses oleh: {record.dilakukan_oleh}</p>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="px-6 py-4 border-t border-slate-100 dark:border-white/10 flex justify-end"><button onClick={() => setStudentHistory(null)} className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200">Tutup</button></div>
+          </div>
+        </div>
+      )}
 
       {studentAction && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
