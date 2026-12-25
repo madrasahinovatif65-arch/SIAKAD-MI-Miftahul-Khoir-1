@@ -17,6 +17,14 @@ function NavIcon({ d }) {
   );
 }
 
+function isRouteActive(pathname, href) {
+  return pathname === href || (href !== '/dashboard' && pathname.startsWith(`${href}/`));
+}
+
+function getGroupId(label) {
+  return `sidebar-group-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+}
+
 export default function Sidebar() {
   const { user, logout } = useAuth();
   const pathname = usePathname();
@@ -62,9 +70,12 @@ export default function Sidebar() {
 
   return (
     <aside className={`hidden lg:flex flex-col sticky top-0 h-screen transition-all duration-300 ${isCollapsed ? 'w-20' : 'w-72'} bg-white bg-gradient-to-b from-white via-emerald-50 to-teal-50 dark:from-slate-900 dark:via-[#0a1f1c] dark:to-slate-950 border-r border-slate-200 dark:border-white/10 shadow-lg relative z-50`}>
-      <button 
-        onClick={() => setIsCollapsed(!isCollapsed)}
-        className="absolute -right-3 top-8 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-full p-1.5 shadow-md text-slate-500 hover:text-emerald-500 dark:text-slate-400 dark:hover:text-emerald-400 z-50 transition-colors"
+      <button
+        type="button"
+        onClick={() => setIsCollapsed(current => !current)}
+        aria-label={isCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+        aria-expanded={!isCollapsed}
+        className="absolute -right-3 top-8 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-full p-1.5 shadow-md text-slate-500 hover:text-emerald-500 dark:text-slate-400 dark:hover:text-emerald-400 z-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
       >
         {isCollapsed ? (
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
@@ -90,10 +101,11 @@ export default function Sidebar() {
         )}
       </div>
       
-      <nav className={`flex-1 ${isCollapsed ? 'px-2' : 'px-4'} py-6 space-y-1.5 overflow-y-auto hide-scrollbar transition-all`}>
+      <nav aria-label="Navigasi utama" className={`flex-1 min-h-0 ${isCollapsed ? 'px-2' : 'px-4'} py-6 space-y-1.5 overflow-y-auto hide-scrollbar transition-all`}>
         {navGroups.map(group => {
           const isGroupCollapsed = collapsedGroups[group.label] === true;
-          const groupHasActiveItem = group.items.some(item => pathname === item.href);
+          const groupHasActiveItem = group.items.some(item => isRouteActive(pathname, item.href));
+          const groupId = getGroupId(group.label);
           return (
             <section key={group.label} className="mb-3 last:mb-0">
               {!isCollapsed ? (
@@ -101,29 +113,41 @@ export default function Sidebar() {
                   type="button"
                   onClick={() => setCollapsedGroups(current => ({ ...current, [group.label]: !current[group.label] }))}
                   aria-expanded={!isGroupCollapsed}
-                  className="w-full flex items-center justify-between px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+                  aria-controls={groupId}
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] transition-colors ${
+                    groupHasActiveItem
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-slate-400 dark:text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-400'
+                  }`}
                 >
-                  <span>{group.label}</span>
-                  <svg className={`w-3.5 h-3.5 transition-transform ${isGroupCollapsed ? '-rotate-90' : 'rotate-0'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-                  </svg>
+                  <span className="truncate text-left">{group.label}</span>
+                  <span className="flex items-center gap-2 shrink-0">
+                    {groupHasActiveItem && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true" />}
+                    <svg className={`w-3.5 h-3.5 transition-transform duration-200 ${isGroupCollapsed ? '-rotate-90' : 'rotate-0'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                    </svg>
+                  </span>
                 </button>
               ) : (
-                <div className={`mx-auto mb-2 h-px w-8 ${groupHasActiveItem ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-white/10'}`} title={group.label} />
+                <div
+                  className={`mx-auto mb-2 h-px w-8 ${groupHasActiveItem ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-white/10'}`}
+                  title={group.label}
+                  aria-label={group.label}
+                />
               )}
               {(!isGroupCollapsed || isCollapsed) && (
-                <div className="space-y-1">
+                <div id={groupId} className="space-y-1" aria-label={group.label}>
                   {group.items.map(item => {
-                    const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href + '/'));
+                    const isActive = isRouteActive(pathname, item.href);
                     return (
                       <Link key={item.href} href={item.href}
                         title={isCollapsed ? item.label : ''}
                         aria-current={isActive ? 'page' : undefined}
-                        className={`w-full flex items-center ${isCollapsed ? 'justify-center p-3.5' : 'gap-3 px-4 py-3'} rounded-xl text-sm font-semibold transition-all duration-200 ${
+                        className={`w-full flex items-center min-w-0 ${isCollapsed ? 'justify-center p-3.5' : 'gap-3 px-4 py-3'} rounded-xl text-sm font-semibold transition-all duration-200 ${
                           isActive ? 'bg-emerald-500 text-white shadow-[0_4px_15px_rgba(16,185,129,0.3)]' : 'text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-white/5'
                         }`}>
                         <NavIcon d={item.icon} />
-                        {!isCollapsed && <span>{item.label}</span>}
+                        {!isCollapsed && <span className="truncate">{item.label}</span>}
                       </Link>
                     );
                   })}
