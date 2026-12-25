@@ -34,6 +34,7 @@ export default function Sidebar() {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState({});
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const [profilePhotoFailed, setProfilePhotoFailed] = useState(false);
   const accountMenuRef = useRef(null);
 
   // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -49,6 +50,10 @@ export default function Sidebar() {
     },
     { refreshInterval: 30000 }
   );
+
+  useEffect(() => {
+    setProfilePhotoFailed(false);
+  }, [user?.foto]);
 
   useEffect(() => {
     if (!isAccountMenuOpen) return;
@@ -109,9 +114,8 @@ export default function Sidebar() {
         </div>
         {!isCollapsed && (
           <div className="flex-1 min-w-0 transition-opacity duration-300">
-            <p className="text-slate-900 dark:text-white font-bold truncate text-sm">{user.nama}</p>
-            <p className="text-emerald-600 dark:text-emerald-400 font-medium text-[11px] uppercase tracking-wider mt-0.5">{user.role}</p>
-            {user.rombel && user.rombel !== '-' && <p className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">{user.rombel}</p>}
+            <p className="text-slate-900 dark:text-white font-bold truncate text-xl tracking-tight">Inovatif+</p>
+            <p className="text-emerald-600 dark:text-emerald-400 font-medium text-[10px] uppercase tracking-[0.16em] mt-0.5">Sistem Informasi Akademik</p>
           </div>
         )}
       </div>
@@ -226,8 +230,17 @@ export default function Sidebar() {
             aria-expanded={isAccountMenuOpen} aria-controls={isAccountMenuOpen ? 'sidebar-account-menu' : undefined}
             aria-label="Buka menu akun" title={isCollapsed ? 'Menu akun' : ''}
             className={`w-full flex items-center min-w-0 rounded-2xl px-3 py-3 text-sm font-semibold transition-all duration-200 text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${isCollapsed ? 'justify-center' : 'gap-3'}`}>
-            <span className="w-9 h-9 shrink-0 rounded-xl bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
-              <NavIcon d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+            <span className="w-10 h-10 shrink-0 overflow-hidden rounded-full border-2 border-emerald-200 dark:border-emerald-500/40 bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shadow-sm">
+              {user.foto && !profilePhotoFailed ? (
+                <img
+                  src={user.foto}
+                  alt={`Foto profil ${user.nama}`}
+                  className="w-full h-full object-cover"
+                  onError={() => setProfilePhotoFailed(true)}
+                />
+              ) : (
+                <NavIcon d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+              )}
             </span>
             {!isCollapsed && (
               <>
