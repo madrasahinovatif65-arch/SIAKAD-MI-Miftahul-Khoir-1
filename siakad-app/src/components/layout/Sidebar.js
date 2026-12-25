@@ -3,7 +3,7 @@
 import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '@/components/EyeCareMode';
 import useSWR from 'swr';
 import { supabase } from '@/lib/supabase';
@@ -33,6 +33,8 @@ export default function Sidebar() {
   const { isEyeCare, toggleMode } = useTheme();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState({});
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef(null);
 
   // eslint-disable-next-line react-hooks/rules-of-hooks
   const { data: unreadCount = 0 } = useSWR(
@@ -47,6 +49,24 @@ export default function Sidebar() {
     },
     { refreshInterval: 30000 }
   );
+
+  useEffect(() => {
+    if (!isAccountMenuOpen) return;
+
+    const handlePointerDown = event => {
+      if (!accountMenuRef.current?.contains(event.target)) setIsAccountMenuOpen(false);
+    };
+    const handleKeyDown = event => {
+      if (event.key === 'Escape') setIsAccountMenuOpen(false);
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isAccountMenuOpen]);
 
   const navItems = NAV_CONFIG[user?.role] || EMPTY_NAV_ITEMS;
   const navGroups = useMemo(() => {
@@ -151,8 +171,7 @@ export default function Sidebar() {
         })}
       </nav>
       
-      <div className={`p-4 border-t border-slate-200 dark:border-white/10 space-y-1.5 bg-white/50 dark:bg-slate-900/50 backdrop-blur-md ${isCollapsed ? 'px-2' : ''}`}>
-        
+      <div className={`p-4 border-t border-slate-200 dark:border-white/10 space-y-2 bg-white/50 dark:bg-slate-900/50 backdrop-blur-md ${isCollapsed ? 'px-2' : ''}`}>
         <Link href="/dashboard/notifikasi"
           title={isCollapsed ? 'Notifikasi' : ''}
           className={`w-full flex items-center ${isCollapsed ? 'justify-center p-3.5 relative' : 'justify-between px-4 py-3.5'} rounded-2xl text-sm font-semibold transition-all duration-200 ${
@@ -173,32 +192,56 @@ export default function Sidebar() {
           )}
         </Link>
 
-        <button onClick={toggleMode}
-          title={isCollapsed ? (isEyeCare ? 'Mode Terang' : 'Mode Gelap') : ''}
-          className={`w-full flex items-center ${isCollapsed ? 'justify-center p-3.5' : 'gap-3 px-4 py-3.5'} rounded-2xl text-sm font-semibold transition-all duration-200 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-white/5`}>
-          {isEyeCare ? (
-            <NavIcon d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
-          ) : (
-            <NavIcon d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
+        <div ref={accountMenuRef} className="relative">
+          {isAccountMenuOpen && (
+            <div id="sidebar-account-menu" role="menu" aria-label="Menu akun"
+              className={`absolute bottom-full mb-2 z-[60] w-64 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 shadow-xl p-2 ${isCollapsed ? 'left-full ml-3' : 'left-0'}`}>
+              <Link href="/dashboard/profil" role="menuitem" onClick={() => setIsAccountMenuOpen(false)}
+                className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition-colors ${
+                  pathname === '/dashboard/profil'
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'
+                    : 'text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-white/5'
+                }`}>
+                <NavIcon d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+                <span>Profil Saya</span>
+              </Link>
+              <button type="button" role="menuitem" onClick={toggleMode}
+                className="w-full flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-white/5 transition-colors">
+                {isEyeCare ? (
+                  <NavIcon d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
+                ) : (
+                  <NavIcon d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
+                )}
+                <span>{isEyeCare ? 'Mode Terang' : 'Mode Gelap'}</span>
+              </button>
+              <div className="my-1 border-t border-slate-100 dark:border-white/10" />
+              <button type="button" role="menuitem" onClick={() => { setIsAccountMenuOpen(false); logout(); }}
+                className="w-full flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors">
+                <NavIcon d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
+                <span>Keluar</span>
+              </button>
+            </div>
           )}
-          {!isCollapsed && <span>{isEyeCare ? 'Mode Terang' : 'Mode Gelap'}</span>}
-        </button>
-
-        <Link href="/dashboard/profil"
-          title={isCollapsed ? 'Profil Saya' : ''}
-          className={`w-full flex items-center ${isCollapsed ? 'justify-center p-3.5' : 'gap-3 px-4 py-3.5'} rounded-2xl text-sm font-semibold transition-all duration-200 ${
-            pathname === '/dashboard/profil' ? 'bg-emerald-500 text-white shadow-[0_4px_15px_rgba(16,185,129,0.3)]' : 'text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-white/5'
-          }`}>
-          <NavIcon d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-          {!isCollapsed && <span>Profil Saya</span>}
-        </Link>
-
-        <button onClick={() => { logout(); }}
-          title={isCollapsed ? 'Keluar' : ''}
-          className={`w-full flex items-center ${isCollapsed ? 'justify-center p-3.5' : 'gap-3 px-4 py-3.5'} rounded-2xl text-sm font-semibold text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-all`}>
-          <NavIcon d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
-          {!isCollapsed && <span>Keluar</span>}
-        </button>
+          <button type="button" onClick={() => setIsAccountMenuOpen(current => !current)}
+            aria-expanded={isAccountMenuOpen} aria-controls="sidebar-account-menu"
+            aria-label="Buka menu akun" title={isCollapsed ? 'Menu akun' : ''}
+            className={`w-full flex items-center min-w-0 rounded-2xl px-3 py-3 text-sm font-semibold transition-all duration-200 text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${isCollapsed ? 'justify-center' : 'gap-3'}`}>
+            <span className="w-9 h-9 shrink-0 rounded-xl bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
+              <NavIcon d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+            </span>
+            {!isCollapsed && (
+              <>
+                <span className="flex-1 min-w-0 text-left">
+                  <span className="block truncate">{user.nama}</span>
+                  <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{user.role}</span>
+                </span>
+                <svg className={`w-4 h-4 shrink-0 transition-transform ${isAccountMenuOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                </svg>
+              </>
+            )}
+          </button>
+        </div>
       </div>
     </aside>
   );
