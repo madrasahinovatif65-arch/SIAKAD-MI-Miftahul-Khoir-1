@@ -277,6 +277,38 @@ export default function MasterUserPage() {
   };
 
   // Excel Upload/Download
+  // Export data pengguna yang sedang tampil (mengikuti filter pencarian, role, dan rombel).
+  // PIN dan RFID tidak disertakan karena merupakan data autentikasi.
+  const exportUsersToExcel = () => {
+    if (!filteredUsers.length) {
+      setMessage({ type: 'error', text: 'Tidak ada data pengguna untuk diekspor.' });
+      return;
+    }
+
+    const exportData = filteredUsers.map((u, index) => ({
+      'No': index + 1,
+      'ID Pengguna': u.id_user || '',
+      'Nama': u.nama || '',
+      'Role': u.role || '',
+      'Rombel': u.rombel || '',
+      'Mata Pelajaran': u.mapel || '',
+      'Status': u.status_aktif || '',
+      'Link Foto': u.foto || '',
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(exportData);
+    worksheet['!cols'] = [
+      { wch: 6 }, { wch: 18 }, { wch: 30 }, { wch: 18 },
+      { wch: 12 }, { wch: 24 }, { wch: 14 }, { wch: 45 },
+    ];
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Data Pengguna');
+
+    const date = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(workbook, `Data_Pengguna_${date}.xlsx`);
+    setMessage({ type: 'success', text: `Berhasil mengekspor ${exportData.length} data pengguna.` });
+  };
+
   const downloadTemplate = () => {
     const ws = XLSX.utils.json_to_sheet([
       { 'ID_User': '1234567890', 'Nama': 'Siswa Contoh', 'Role': 'Murid', 'PIN': '123456', 'Rombel': '1A', 'Status': 'Aktif', 'Mapel': '-', 'Link Foto': '', 'RFID': '' },
@@ -350,6 +382,12 @@ export default function MasterUserPage() {
           <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">{user?.role === 'Admin' ? 'Manajemen Master User, Impor Excel, & Registrasi RFID' : 'Daftar Pengguna SIAKAD'}</p>
         </div>
         <div className="flex gap-2">
+          {user?.role === 'Admin' && (
+            <button onClick={exportUsersToExcel} disabled={loading || filteredUsers.length === 0} className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-sm font-semibold transition-colors">
+              Export Excel
+            </button>
+          )}
+
           {user?.role === 'Admin' && (
             <button onClick={downloadTemplate} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-semibold transition-colors">
               Unduh Template
