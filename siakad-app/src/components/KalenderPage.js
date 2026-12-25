@@ -7,6 +7,7 @@ import * as XLSX from 'xlsx';
 
 export default function KalenderPage() {
   const [tanggal, setTanggal] = useState('');
+  const [tanggalAkhir, setTanggalAkhir] = useState('');
   const [tipeHari, setTipeHari] = useState('Libur');
   const [keterangan, setKeterangan] = useState('');
   const [saving, setSaving] = useState(false);
@@ -23,21 +24,50 @@ export default function KalenderPage() {
   const kalender = kalenderData || [];
 
   const handleAdd = async () => {
-    if (!tanggal || !keterangan) {
+    if (!tanggal || !keterangan || (tipeHari === 'Libur' && !tanggalAkhir)) {
       setMessage({ type: 'error', text: 'Tanggal dan keterangan wajib diisi.' });
       return;
     }
+
+    if (tipeHari === 'Libur' && tanggalAkhir < tanggal) {
+      setMessage({ type: 'error', text: 'Tanggal akhir tidak boleh lebih awal dari tanggal mulai.' });
+      return;
+    }
+
+    // Kalender menyimpan satu baris untuk setiap tanggal, sehingga rentang
+    // hari libur dipecah menjadi beberapa tanggal sebelum disimpan.
+    const tanggalUntukDisimpan = [];
+    if (tipeHari === 'Libur') {
+      const current = new Date(`${tanggal}T00:00:00Z`);
+      const end = new Date(`${tanggalAkhir}T00:00:00Z`);
+      while (current <= end) {
+        tanggalUntukDisimpan.push(current.toISOString().slice(0, 10));
+        current.setUTCDate(current.getUTCDate() + 1);
+      }
+    } else {
+      tanggalUntukDisimpan.push(tanggal);
+    }
+
     setSaving(true);
-    const { error } = await supabase.from('master_kalender').upsert(
-      { tanggal, tipe_hari: tipeHari, keterangan },
-      { onConflict: 'tanggal' }
-    );
+    const rows = tanggalUntukDisimpan.map(tgl => ({
+      tanggal: tgl,
+      tipe_hari: tipeHari,
+      keterangan
+    }));
+    const { error } = await supabase.from('master_kalender').upsert(rows, { onConflict: 'tanggal' });
     setSaving(false);
+
     if (error) {
       setMessage({ type: 'error', text: error.message });
     } else {
-      setMessage({ type: 'success', text: 'Hari berhasil ditambahkan ke kalender!' });
+      setMessage({
+        type: 'success',
+        text: tipeHari === 'Libur'
+          ? `Berhasil menambahkan hari libur untuk ${tanggalUntukDisimpan.length} hari.`
+          : 'Hari berhasil ditambahkan ke kalender!'
+      });
       setTanggal('');
+      setTanggalAkhir('');
       setTipeHari('Libur');
       setKeterangan('');
       mutateKalender();
@@ -69,10 +99,20 @@ export default function KalenderPage() {
       <div className="bg-white/50 dark:bg-white/5 border border-slate-300 dark:border-white/5 rounded-2xl p-6">
         <div className="flex flex-wrap gap-3 items-end">
           <div className="space-y-2 flex-1 min-w-[12rem]">
-            <label className="text-xs text-slate-600 dark:text-white/50 uppercase tracking-wider font-medium">Tanggal</label>
+            <label className="text-xs text-slate-600 dark:text-white/50 uppercase tracking-wider font-medium">
+              {tipeHari === 'Libur' ? 'Tanggal Mulai' : 'Tanggal'}
+            </label>
             <input type="date" value={tanggal} onChange={e => setTanggal(e.target.value)}
               className="w-full px-4 py-2.5 bg-white/50 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500/50" />
           </div>
+          {tipeHari === 'Libur' && (
+            <div className="space-y-2 flex-1 min-w-[12rem]">
+              <label className="text-xs text-slate-600 dark:text-white/50 uppercase tracking-wider font-medium">Tanggal Selesai</label>
+              <input type="date" min={tanggal || undefined} value={tanggalAkhir}
+                onChange={e => setTanggalAkhir(e.target.value)}
+                className="w-full px-4 py-2.5 bg-white/50 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500/50" />
+            </div>
+          )}
           <div className="space-y-2 flex-1 min-w-[12rem]">
             <label className="text-xs text-slate-600 dark:text-white/50 uppercase tracking-wider font-medium">Tipe Hari</label>
             <select value={tipeHari} onChange={e => setTipeHari(e.target.value)}
