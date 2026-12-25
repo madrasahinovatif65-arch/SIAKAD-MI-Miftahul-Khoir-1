@@ -182,8 +182,8 @@ export const QUICK_MENU_CONFIG = {
 };
 
 
-// Quick Menu is intentionally concise; remaining routes stay available in the role-filtered sidebar.
-export const QUICK_MENU_LIMIT = 8;
+// Quick Menu keeps seven frequent shortcuts plus a dedicated entry for the complete role menu.
+export const QUICK_MENU_LIMIT = 7;
 
 export function getQuickMenuItems(role) {
   const allowedRoutes = new Set((NAV_CONFIG[role] || []).map(item => item.href));
