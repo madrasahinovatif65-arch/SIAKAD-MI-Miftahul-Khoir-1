@@ -32,6 +32,10 @@ ChartJS.register(
   ArcElement
 );
 
+const isActiveStudent = (student) => (
+  (student.status_siswa || (student.status_aktif === 'Aktif' ? 'Aktif' : 'Nonaktif')) === 'Aktif'
+);
+
 const QUICK_MENU_CONFIG = {
   Admin: [
     { label: 'Presensi', href: '/dashboard/presensi', icon: 'M11.35 3.836c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m8.9-4.414c.376.023.75.05 1.124.08 1.131.094 1.976 1.057 1.976 2.192V16.5A2.25 2.25 0 0 1 18 18.75h-2.25m-7.5-10.5H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V18.75m-7.5-10.5h6.375c.621 0 1.125.504 1.125 1.125v9.375m-8.25-3 1.5 1.5 3-3.75', color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-500/10' },
@@ -95,7 +99,7 @@ export default function DashboardHome() {
   // Deteksi offline khusus role Murid untuk tampilkan banner
   const isMuridOffline = useIsOffline();
 
-  const { data } = useSWR(user ? `dashboard-stats-${user.id_user}` : null, async () => {
+  const { data, error: dashboardError } = useSWR(user ? `dashboard-stats-${user.id_user}` : null, async () => {
     const today = getTodayDate();
     const monthStart = today.slice(0, 7) + '-01';
 
@@ -178,7 +182,7 @@ export default function DashboardHome() {
 
       // Bangun query jumlah murid (filter rombel untuk Wali Kelas)
       let muridCountQuery = supabase
-        .from('master_user').select('id_user', { count: 'exact', head: true })
+        .from('master_user').select('id_user, status_siswa, status_aktif')
         .eq('role', 'Murid').eq('status_aktif', 'Aktif');
       if (isWali && user.rombel && user.rombel !== '-') {
         muridCountQuery = muridCountQuery.eq('rombel', user.rombel);
@@ -212,7 +216,7 @@ export default function DashboardHome() {
 
         // Kepala: daftar guru aktif (untuk hitung unverified days)
         isKepala
-          ? supabase.from('master_user').select('id_user')
+          ? supabase.from('master_user').select('id_user, role, status_aktif')
               .in('role', ['Wali Kelas', 'Guru Mapel', 'Kepala Madrasah'])
               .eq('status_aktif', 'Aktif')
           : Promise.resolve({ data: null }),
@@ -256,7 +260,7 @@ export default function DashboardHome() {
 
         // Wali Kelas: daftar murid rombel (untuk hitung % kehadiran murid)
         isWali
-          ? supabase.from('master_user').select('id_user')
+          ? supabase.from('master_user').select('id_user, status_siswa, status_aktif')
               .eq('role', 'Murid').eq('rombel', user.rombel).eq('status_aktif', 'Aktif')
           : Promise.resolve({ data: [] }),
       ]);
@@ -264,7 +268,9 @@ export default function DashboardHome() {
       // ─── Hitung unverified days (Kepala) ──────────────────────────────────
       let unverifiedDaysCount = 0;
       if (isKepala && activeTeachersRes.data && verifikasiDataRes.data) {
-        const activeTeacherIds = activeTeachersRes.data.map(t => t.id_user);
+        const activeTeacherIds = activeTeachersRes.data
+          .filter(t => ['Wali Kelas', 'Guru Mapel', 'Kepala Madrasah'].includes(t.role) && t.status_aktif === 'Aktif')
+          .map(t => t.id_user);
         const verifikasiSet = new Set(verifikasiDataRes.data.map(v => `${v.tanggal}_${v.id_guru}`));
         for (const dateStr of validDates) {
           for (const teacherId of activeTeacherIds) {
@@ -290,7 +296,7 @@ export default function DashboardHome() {
 
       let resStats = {
         guru: guruRes.count ?? '-',
-        murid: muridRes.count ?? '-',
+        murid: (muridRes.data || []).filter(isActiveStudent).length,
         pending: pendingRes.count ?? '-',
         unverifiedDays: unverifiedDaysCount,
         jurnal: '-',
@@ -304,7 +310,7 @@ export default function DashboardHome() {
 
       // ─── TAHAP 3: Query lanjutan (Jurnal + Absen Murid) paralel ──────────
       if (isWali || isGuru) {
-        const nisnList = (muridRombelRes.data || []).map(m => m.id_user);
+        const nisnList = (muridRombelRes.data || []).filter(isActiveStudent).map(m => m.id_user);
 
         // Siapkan semua query sekunder secara paralel
         const [
@@ -350,9 +356,9 @@ export default function DashboardHome() {
           // Jumlah murid aktif sekolah (hanya untuk Guru Mapel)
           isGuru
             ? supabase.from('master_user')
-                .select('id', { count: 'exact', head: true })
+                .select('id_user, status_siswa, status_aktif')
                 .eq('role', 'Murid').eq('status_aktif', 'Aktif')
-            : Promise.resolve({ count: 0 }),
+            : Promise.resolve({ data: [] }),
         ]);
 
         const jurnalArr = jurnalRes.data || [];
@@ -413,7 +419,7 @@ export default function DashboardHome() {
           const hadirMurid = Math.max(0, totalPossible - tidakHadirCount);
           resStats.persentaseHadirMurid = totalPossible > 0 ? Math.min(100, Math.round((hadirMurid / totalPossible) * 100)) : 0;
         } else {
-          const totalMuridAktif = totalMuridAktifRes.count || 0;
+          const totalMuridAktif = (totalMuridAktifRes.data || []).filter(isActiveStudent).length;
           const totalPossible = hariEfektif * totalMuridAktif;
           const totalMasuk = Math.max(0, totalPossible - tidakHadirCount);
           resStats.persentaseHadirMurid = totalPossible > 0 ? Math.min(100, Math.round((totalMasuk / totalPossible) * 100)) : 0;
@@ -424,56 +430,108 @@ export default function DashboardHome() {
       // ─── Chart data (Admin / Kepala) ──────────────────────────────────────
       let resChartData = null;
       if (isAdmin || isKepala) {
-        const dates = [];
-        for (let i = 6; i >= 0; i--) {
-          const d = new Date();
-          d.setDate(d.getDate() - i);
-          dates.push(d.toISOString().split('T')[0]);
+        const calendarStart = new Date(`${today}T00:00:00Z`);
+        calendarStart.setUTCDate(calendarStart.getUTCDate() - 59);
+        const calendarStartStr = calendarStart.toISOString().slice(0, 10);
+        const [usersRes, calendarRes] = await Promise.all([
+          supabase.from('master_user')
+            .select('id_user, role, rombel, status_aktif, status_siswa')
+            .in('role', ['Murid', 'Wali Kelas', 'Guru Mapel', 'Kepala Madrasah'])
+            .eq('status_aktif', 'Aktif'),
+          supabase.from('master_kalender')
+            .select('tanggal, tipe_hari')
+            .gte('tanggal', calendarStartStr)
+            .lte('tanggal', today),
+        ]);
+        for (const result of [usersRes, calendarRes]) {
+          if (result.error) throw result.error;
         }
 
-        // Ambil data hari ini + 7 hari terakhir dalam 1 query — hindari 2 panggilan terpisah
-        const allDates = [...new Set([today, ...dates])];
-        const [totalMuridAktifRes, weekAbsenRes] = await Promise.all([
-          supabase.from('master_user')
-            .select('id_user', { count: 'exact', head: true })
-            .eq('role', 'Murid').eq('status_aktif', 'Aktif'),
-          supabase.rpc('get_rekap_kehadiran_murid', {
-            p_tgl_mulai: allDates[0] < today ? allDates[0] : today,
+        const holidays = new Set((calendarRes.data || [])
+          .filter(day => day.tipe_hari === 'Libur')
+          .map(day => day.tanggal));
+        const dates = [];
+        const dateCursor = new Date(`${today}T00:00:00Z`);
+        while (dates.length < 7 && dateCursor >= calendarStart) {
+          const dateStr = dateCursor.toISOString().slice(0, 10);
+          if (dateCursor.getUTCDay() !== 0 && !holidays.has(dateStr)) dates.unshift(dateStr);
+          dateCursor.setUTCDate(dateCursor.getUTCDate() - 1);
+        }
+
+        const attendanceStart = dates[0] || today;
+        const [nfcRes, gpsRes] = await Promise.all([
+          supabase.rpc('get_rekap_absensi_nfc', {
+            p_tgl_mulai: attendanceStart,
             p_tgl_akhir: today,
-            p_rombel: null,
-            p_id_murid: null,
+            p_id_user: null,
+            p_role: null,
           }),
+          supabase.from('log_gps_guru')
+            .select('tanggal, id_guru')
+            .gte('tanggal', attendanceStart)
+            .lte('tanggal', today),
         ]);
+        for (const result of [nfcRes, gpsRes]) {
+          if (result.error) throw result.error;
+        }
 
-        const totalMuridAktif = totalMuridAktifRes.count || 0;
-        const weekAbsen = weekAbsenRes.data || [];
-
-        // Hitung doughnut (hari ini)
-        let ts = 0, ti = 0, ta = 0;
-        weekAbsen.filter(ab => ab.tanggal === today).forEach(ab => {
-          if (ab.status === 'Sakit') ts++;
-          else if (ab.status === 'Izin') ti++;
-          else if (ab.status === 'Alfa' || ab.status === 'Alpa') ta++;
+        const users = usersRes.data || [];
+        const activeStudents = users.filter(user => user.role === 'Murid' && isActiveStudent(user));
+        const activeStudentIds = new Set(activeStudents.map(student => student.id_user));
+        const studentRombelById = new Map(activeStudents.map(student => [student.id_user, student.rombel]));
+        const activeStaffIds = new Set(users
+          .filter(user => user.role !== 'Murid' && user.status_aktif === 'Aktif')
+          .map(staff => staff.id_user));
+        const rombelCounts = new Map();
+        activeStudents.forEach(student => {
+          if (student.rombel && student.rombel !== '-') rombelCounts.set(student.rombel, 0);
         });
-        const th = Math.max(0, totalMuridAktif - (ts + ti + ta));
 
-        // Hitung bar (7 hari) dari data yang sama — tidak perlu query ulang
-        const barData = dates.map(d => {
-          let notHadir = 0;
-          weekAbsen.forEach(a => {
-            if (a.tanggal === d && ['Sakit', 'Izin', 'Alfa', 'Alpa'].includes(a.status)) notHadir++;
-          });
-          return Math.max(0, totalMuridAktif - notHadir);
+        const nfcRecords = nfcRes.data || [];
+        const gpsRecords = gpsRes.data || [];
+        const nfcByDate = new Map();
+        const gpsByDate = new Map();
+        dates.forEach(date => {
+          nfcByDate.set(date, new Set());
+          gpsByDate.set(date, new Set());
         });
+
+        nfcRecords.forEach(record => {
+          if (record.tanggal === today && activeStudentIds.has(record.id_user)) {
+            const rombel = studentRombelById.get(record.id_user);
+            if (rombelCounts.has(rombel)) rombelCounts.set(rombel, rombelCounts.get(rombel) + 1);
+          }
+          if (!nfcByDate.has(record.tanggal)) return;
+          if (activeStudentIds.has(record.id_user) || activeStaffIds.has(record.id_user)) {
+            nfcByDate.get(record.tanggal).add(record.id_user);
+          }
+        });
+        gpsRecords.forEach(record => {
+          if (gpsByDate.has(record.tanggal) && activeStaffIds.has(record.id_guru)) {
+            gpsByDate.get(record.tanggal).add(record.id_guru);
+          }
+        });
+
+        const rombels = [...rombelCounts.keys()].sort((a, b) => a.localeCompare(b, 'id'));
+        const rombelColors = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#84cc16', '#06b6d4', '#ef4444', '#a855f7'];
+        const tapTodayTotal = [...rombelCounts.values()].reduce((sum, count) => sum + count, 0);
 
         resChartData = {
           doughnut: {
-            labels: ['Hadir', 'Izin', 'Sakit', 'Alpa'],
-            datasets: [{ data: [th, ti, ts, ta], backgroundColor: ['#10b981', '#f59e0b', '#ef4444', '#6b7280'], borderWidth: 0 }]
+            labels: rombels,
+            datasets: [{
+              data: rombels.map(rombel => rombelCounts.get(rombel)),
+              backgroundColor: rombels.map((_, index) => rombelColors[index % rombelColors.length]),
+              borderWidth: 0,
+            }],
+            total: tapTodayTotal,
           },
           bar: {
-            labels: dates.map(d => d.slice(5)),
-            datasets: [{ label: 'Hadir', data: barData, backgroundColor: '#3b82f6', borderRadius: 4 }]
+            labels: dates.map(date => date.slice(5)),
+            datasets: [
+              { label: 'Tap NFC', data: dates.map(date => nfcByDate.get(date)?.size || 0), backgroundColor: '#3b82f6', borderRadius: 4 },
+              { label: 'GPS', data: dates.map(date => gpsByDate.get(date)?.size || 0), backgroundColor: '#10b981', borderRadius: 4 },
+            ],
           }
         };
       }
@@ -718,24 +776,51 @@ export default function DashboardHome() {
       {user.role === 'Admin' && chartData && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="bg-white/50 dark:bg-white/5 border border-slate-300 dark:border-white/5 rounded-2xl p-6 lg:col-span-2">
-            <h3 className="text-slate-900 dark:text-white font-semibold text-sm mb-4">Tren Kehadiran (7 Hari)</h3>
+            <h3 className="text-slate-900 dark:text-white font-semibold text-sm mb-4">Pengguna Absen Mandiri (7 Hari Sekolah)</h3>
+            <p className="text-slate-500 dark:text-slate-400 text-xs -mt-2 mb-3">Tap NFC murid/guru dan GPS guru; hari Minggu serta hari libur tidak dihitung.</p>
             <div className="h-64">
               <Bar
                 data={chartData.bar}
-                options={{ maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } }, x: { grid: { display: false } } } }}
+                options={{
+                  maintainAspectRatio: false,
+                  plugins: {
+                    legend: { position: 'bottom', labels: { color: '#64748b' } },
+                    tooltip: { callbacks: { label: context => `${context.dataset.label}: ${context.parsed.y} pengguna` } },
+                  },
+                  scales: {
+                    y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: 'rgba(148,163,184,0.15)' } },
+                    x: { grid: { display: false } },
+                  },
+                }}
               />
             </div>
           </div>
           <div className="bg-white/50 dark:bg-white/5 border border-slate-300 dark:border-white/5 rounded-2xl p-6">
-            <h3 className="text-slate-900 dark:text-white font-semibold text-sm mb-4">Proporsi Kehadiran Hari Ini</h3>
-            <div className="h-48 flex justify-center">
-              <Doughnut
-                data={chartData.doughnut}
-                options={{ maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: '#fff' } } }, cutout: '70%' }}
-              />
-            </div>
+            <h3 className="text-slate-900 dark:text-white font-semibold text-sm mb-1">Tap NFC Murid Hari Ini per Rombel</h3>
+            <p className="text-slate-500 dark:text-slate-400 text-xs mb-4">{chartData.doughnut.total} murid aktif tercatat tap NFC</p>
+            {chartData.doughnut.total > 0 ? (
+              <div className="h-48 flex justify-center">
+                <Doughnut
+                  data={chartData.doughnut}
+                  options={{
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'right', labels: { color: '#64748b', boxWidth: 12, padding: 10 } } },
+                    cutout: '65%',
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="h-48 flex items-center justify-center text-center text-sm text-slate-500 dark:text-slate-400">
+                Belum ada tap NFC murid yang tercatat hari ini.
+              </div>
+            )}
           </div>
         </div>
+      )}
+      {user.role === 'Admin' && dashboardError && (
+        <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">
+          Gagal memuat diagram dashboard: {dashboardError.message}
+        </p>
       )}
 
       <div className="rounded-2xl bg-white/50 dark:bg-white/5 border border-slate-300 dark:border-white/5 p-6">
