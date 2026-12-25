@@ -62,7 +62,7 @@ export default function Sidebar() {
   }, [navItems, user.role]);
 
   useEffect(() => {
-    const activeGroup = navGroups.find(group => group.items.some(item => item.href === pathname));
+    const activeGroup = navGroups.find(group => group.items.some(item => isRouteActive(pathname, item.href)));
     if (activeGroup) {
       setCollapsedGroups(current => current[activeGroup.label] ? { ...current, [activeGroup.label]: false } : current);
     }
