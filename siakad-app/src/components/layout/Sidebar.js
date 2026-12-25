@@ -223,7 +223,7 @@ export default function Sidebar() {
             </div>
           )}
           <button type="button" onClick={() => setIsAccountMenuOpen(current => !current)}
-            aria-expanded={isAccountMenuOpen} aria-controls="sidebar-account-menu"
+            aria-expanded={isAccountMenuOpen} aria-controls={isAccountMenuOpen ? 'sidebar-account-menu' : undefined}
             aria-label="Buka menu akun" title={isCollapsed ? 'Menu akun' : ''}
             className={`w-full flex items-center min-w-0 rounded-2xl px-3 py-3 text-sm font-semibold transition-all duration-200 text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${isCollapsed ? 'justify-center' : 'gap-3'}`}>
             <span className="w-9 h-9 shrink-0 rounded-xl bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
