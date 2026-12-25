@@ -22,6 +22,10 @@ export default function MasterUserPage() {
 
   // Selection
   const [selectedIds, setSelectedIds] = useState([]);
+  const [filterStatusSiswa, setFilterStatusSiswa] = useState('Semua');
+  const [studentAction, setStudentAction] = useState(null);
+  const [studentActionForm, setStudentActionForm] = useState({ tanggal: new Date().toISOString().slice(0, 10), sekolahTujuan: '', alasan: '', nomorSurat: '', keterangan: '', rombelBaru: '' });
+  const [savingStudentAction, setSavingStudentAction] = useState(false);
 
   // Inline Editing
   const [editingCell, setEditingCell] = useState(null); // { id, field }
@@ -140,6 +144,11 @@ export default function MasterUserPage() {
   };
 
   const handleBulkDelete = async () => {
+    const selectedStudents = users.filter(u => selectedIds.includes(u.id) && u.role === 'Murid');
+    if (selectedStudents.length > 0) {
+      setMessage({ type: 'error', text: 'Data siswa tidak boleh dihapus permanen dari menu ini. Gunakan proses Mutasi Keluar atau arsipkan statusnya.' });
+      return;
+    }
     if (!window.confirm(`Yakin ingin menghapus ${selectedIds.length} pengguna terpilih? Aksi ini permanen!`)) return;
     setLoading(true);
     const { error } = await supabase.from('master_user').delete().in('id', selectedIds);
@@ -276,6 +285,47 @@ export default function MasterUserPage() {
     }
   };
 
+  const openStudentAction = (student, action) => {
+    setStudentAction({ student, action });
+    setStudentActionForm({ tanggal: new Date().toISOString().slice(0, 10), sekolahTujuan: '', alasan: '', nomorSurat: '', keterangan: '', rombelBaru: student.rombel && student.rombel !== '-' ? student.rombel : '' });
+  };
+
+  const submitStudentAction = async () => {
+    if (!studentAction) return;
+    const { student, action } = studentAction;
+    if (!studentActionForm.tanggal) {
+      setMessage({ type: 'error', text: 'Tanggal efektif wajib diisi.' });
+      return;
+    }
+    if (action === 'mutasi' && !studentActionForm.sekolahTujuan.trim()) {
+      setMessage({ type: 'error', text: 'Sekolah/madrasah tujuan wajib diisi.' });
+      return;
+    }
+    if (action === 'aktifkan' && !studentActionForm.rombelBaru.trim()) {
+      setMessage({ type: 'error', text: 'Rombel baru wajib diisi untuk mengaktifkan kembali siswa.' });
+      return;
+    }
+
+    setSavingStudentAction(true);
+    try {
+      const rpcName = action === 'mutasi' ? 'proses_mutasi_siswa' : 'aktifkan_kembali_siswa';
+      const rpcArgs = action === 'mutasi'
+        ? { p_id_user: student.id_user, p_tanggal_mutasi: studentActionForm.tanggal, p_sekolah_tujuan: studentActionForm.sekolahTujuan.trim(), p_alasan: studentActionForm.alasan.trim() || null, p_nomor_surat: studentActionForm.nomorSurat.trim() || null, p_keterangan: studentActionForm.keterangan.trim() || null }
+        : { p_id_user: student.id_user, p_tanggal_efektif: studentActionForm.tanggal, p_rombel_baru: studentActionForm.rombelBaru.trim(), p_keterangan: studentActionForm.keterangan.trim() || null };
+      const { error } = await supabase.rpc(rpcName, rpcArgs);
+      if (error) throw error;
+      setMessage({ type: 'success', text: action === 'mutasi' ? `${student.nama} berhasil dicatat sebagai siswa mutasi keluar.` : `${student.nama} berhasil diaktifkan kembali.` });
+      setStudentAction(null);
+      setSelectedIds([]);
+      await mutate();
+    } catch (error) {
+      console.error('Gagal memproses status siswa:', error);
+      setMessage({ type: 'error', text: `Gagal memproses data siswa: ${error.message}. Pastikan migrasi SQL mutasi siswa sudah diterapkan di Supabase.` });
+    } finally {
+      setSavingStudentAction(false);
+    }
+  };
+
   // Excel Upload/Download
   // Export data pengguna yang sedang tampil (mengikuti filter pencarian, role, dan rombel).
   // PIN dan RFID tidak disertakan karena merupakan data autentikasi.
@@ -371,7 +421,9 @@ export default function MasterUserPage() {
     const matchSearch = u.nama.toLowerCase().includes(searchQuery.toLowerCase()) || String(u.id_user).includes(searchQuery);
     const matchRole = filterRole === 'Semua' || u.role === filterRole;
     const matchRombel = filterRombel === 'Semua' || u.rombel === filterRombel;
-    return matchSearch && matchRole && matchRombel;
+    const statusSiswa = u.role === 'Murid' ? (u.status_siswa || (u.status_aktif === 'Aktif' ? 'Aktif' : 'Nonaktif')) : (u.status_aktif === 'Aktif' ? 'Aktif' : 'Nonaktif');
+    const matchStatus = filterStatusSiswa === 'Semua' || (u.role === 'Murid' && statusSiswa === filterStatusSiswa);
+    return matchSearch && matchRole && matchRombel && matchStatus;
   });
 
   return (
@@ -440,6 +492,16 @@ export default function MasterUserPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
               </svg>
             </div>
+          </div>
+          <div className="w-full sm:w-48">
+            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5 uppercase tracking-wider">Status Siswa</label>
+            <select value={filterStatusSiswa} onChange={e => setFilterStatusSiswa(e.target.value)} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-white/10 rounded-xl text-sm text-slate-700 dark:text-white focus:outline-none focus:border-emerald-500">
+              <option value="Semua">Semua Status</option>
+              <option value="Aktif">Aktif</option>
+              <option value="Mutasi Keluar">Mutasi Keluar</option>
+              <option value="Lulus">Lulus</option>
+              <option value="Nonaktif">Nonaktif</option>
+            </select>
           </div>
           <div className="w-full sm:w-48">
             <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5 uppercase tracking-wider">Rombel</label>
@@ -658,10 +720,24 @@ export default function MasterUserPage() {
                       )}
                     </td>
                     <td className="px-5 py-3 text-center">
-                      {user?.role === 'Admin' ? (
-                        <button onClick={() => saveCell(u.id, 'status_aktif', u.status_aktif === 'Aktif' ? 'Nonaktif' : 'Aktif')} className={`inline-block w-3 h-3 rounded-full cursor-pointer hover:scale-125 transition-transform ${u.status_aktif === 'Aktif' ? 'bg-emerald-500' : 'bg-rose-500'}`} title={`Klik ubah status (Saat ini: ${u.status_aktif})`} />
+                      {u.role === 'Murid' ? (
+                        <div className="flex flex-col items-center gap-2 min-w-[125px]">
+                          <span className={`px-2 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${(u.status_siswa || (u.status_aktif === 'Aktif' ? 'Aktif' : 'Nonaktif')) === 'Aktif' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' : (u.status_siswa === 'Mutasi Keluar' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300')}`}>
+                            {u.status_siswa || (u.status_aktif === 'Aktif' ? 'Aktif' : 'Nonaktif')}
+                          </span>
+                          {user?.role === 'Admin' && (u.status_siswa === 'Mutasi Keluar' || u.status_siswa === 'Nonaktif' || (!u.status_siswa && u.status_aktif !== 'Aktif')) && (
+                            <button onClick={() => openStudentAction(u, 'aktifkan')} className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-semibold">Aktifkan Kembali</button>
+                          )}
+                          {user?.role === 'Admin' && (u.status_siswa || (u.status_aktif === 'Aktif' ? 'Aktif' : 'Nonaktif')) === 'Aktif' && (
+                            <button onClick={() => openStudentAction(u, 'mutasi')} className="px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-semibold">Mutasi Keluar</button>
+                          )}
+                        </div>
                       ) : (
-                        <span className={`inline-block w-2.5 h-2.5 rounded-full ${u.status_aktif === 'Aktif' ? 'bg-emerald-500' : 'bg-rose-500'}`} title={u.status_aktif} />
+                        user?.role === 'Admin' ? (
+                          <button onClick={() => saveCell(u.id, 'status_aktif', u.status_aktif === 'Aktif' ? 'Nonaktif' : 'Aktif')} className={`inline-block w-3 h-3 rounded-full cursor-pointer hover:scale-125 transition-transform ${u.status_aktif === 'Aktif' ? 'bg-emerald-500' : 'bg-rose-500'}`} title={`Klik ubah status (Saat ini: ${u.status_aktif})`} />
+                        ) : (
+                          <span className={`inline-block w-2.5 h-2.5 rounded-full ${u.status_aktif === 'Aktif' ? 'bg-emerald-500' : 'bg-rose-500'}`} title={u.status_aktif} />
+                        )
                       )}
                     </td>
                   </tr>
@@ -671,6 +747,41 @@ export default function MasterUserPage() {
           </table>
         </div>
       </div>
+
+      {studentAction && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+          <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl shadow-2xl overflow-hidden">
+            <div className="px-6 py-5 border-b border-slate-100 dark:border-white/10 flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-bold text-slate-800 dark:text-white">{studentAction.action === 'mutasi' ? 'Proses Mutasi Keluar' : 'Aktifkan Kembali Siswa'}</h3>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{studentAction.student.nama} · {studentAction.student.id_user}</p>
+              </div>
+              <button onClick={() => !savingStudentAction && setStudentAction(null)} disabled={savingStudentAction} className="text-slate-400 hover:text-slate-700 dark:hover:text-white text-xl">×</button>
+            </div>
+            <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 mb-1.5">{studentAction.action === 'mutasi' ? 'Tanggal Mutasi' : 'Tanggal Aktif Kembali'}</label>
+                <input type="date" value={studentActionForm.tanggal} onChange={e => setStudentActionForm(v => ({ ...v, tanggal: e.target.value }))} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-950 text-sm dark:text-white" />
+              </div>
+              {studentAction.action === 'mutasi' ? (
+                <>
+                  <div><label className="block text-xs font-semibold text-slate-500 mb-1.5">Sekolah/Madrasah Tujuan *</label><input value={studentActionForm.sekolahTujuan} onChange={e => setStudentActionForm(v => ({ ...v, sekolahTujuan: e.target.value }))} placeholder="Nama sekolah/madrasah tujuan" className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-950 text-sm dark:text-white" /></div>
+                  <div><label className="block text-xs font-semibold text-slate-500 mb-1.5">Alasan Mutasi</label><input value={studentActionForm.alasan} onChange={e => setStudentActionForm(v => ({ ...v, alasan: e.target.value }))} placeholder="Opsional" className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-950 text-sm dark:text-white" /></div>
+                  <div><label className="block text-xs font-semibold text-slate-500 mb-1.5">Nomor Surat Mutasi</label><input value={studentActionForm.nomorSurat} onChange={e => setStudentActionForm(v => ({ ...v, nomorSurat: e.target.value }))} placeholder="Opsional" className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-950 text-sm dark:text-white" /></div>
+                </>
+              ) : (
+                <div><label className="block text-xs font-semibold text-slate-500 mb-1.5">Rombel Baru *</label><input value={studentActionForm.rombelBaru} onChange={e => setStudentActionForm(v => ({ ...v, rombelBaru: e.target.value }))} placeholder="Contoh: 4A" className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-950 text-sm dark:text-white" /></div>
+              )}
+              <div><label className="block text-xs font-semibold text-slate-500 mb-1.5">Keterangan</label><textarea rows={2} value={studentActionForm.keterangan} onChange={e => setStudentActionForm(v => ({ ...v, keterangan: e.target.value }))} placeholder="Catatan tambahan (opsional)" className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-950 text-sm dark:text-white" /></div>
+              <p className="text-xs text-slate-500 bg-slate-50 dark:bg-slate-800 rounded-xl p-3">{studentAction.action === 'mutasi' ? 'Siswa akan dikeluarkan dari daftar operasional, tetapi data identitas dan riwayat akademiknya tetap disimpan.' : 'Akun dan keanggotaan rombel siswa akan diaktifkan kembali. Riwayat mutasi sebelumnya tetap tersimpan.'}</p>
+            </div>
+            <div className="px-6 py-4 border-t border-slate-100 dark:border-white/10 flex gap-3">
+              <button onClick={() => setStudentAction(null)} disabled={savingStudentAction} className="flex-1 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold">Batal</button>
+              <button onClick={submitStudentAction} disabled={savingStudentAction} className={`flex-1 px-4 py-2.5 rounded-xl text-white text-sm font-semibold disabled:opacity-60 ${studentAction.action === 'mutasi' ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-600 hover:bg-emerald-500'}`}>{savingStudentAction ? 'Menyimpan...' : 'Simpan Proses'}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Hidden Global File Input for Admin */}
       <input type="file" accept="image/jpeg, image/png, image/webp" ref={fileInputRef} className="hidden" onChange={handlePhotoSelect} />
