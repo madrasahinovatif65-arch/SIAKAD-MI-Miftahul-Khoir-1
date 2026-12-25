@@ -1,9 +1,9 @@
 /**
  * Shared navigation grouping rules.
  *
- * Sidebar items remain role-filtered in Sidebar.js. This module only owns
- * the canonical group order and the role-aware group assignment so the
- * navigation structure can be reused consistently by future menu surfaces.
+ * Shared navigation metadata for the SIAKAD interface.
+ * Sidebar route visibility remains role-filtered in Sidebar.js, while this
+ * module owns group assignment and mobile Quick Menu shortcuts by role.
  */
 
 export const NAV_GROUP_ORDER = [
