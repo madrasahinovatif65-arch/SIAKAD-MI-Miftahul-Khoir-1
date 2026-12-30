@@ -1,5 +1,7 @@
 'use client';
 
+import { documentName, printDocument } from '@/lib/documentName';
+
 import { useState, useCallback, useEffect, useRef } from 'react';
 import useSWR from 'swr';
 import { useAuth } from '@/context/AuthContext';
@@ -560,13 +562,15 @@ function PrintTranscript({ data, onClose, studentCopy = false }) {
   });
   const semesterPages = [semesters.slice(0, 6), semesters.slice(6, 12)];
 
+  const printName = documentName('Transkrip_Nilai', { detail: student.nama_siswa });
+
   useEffect(() => {
     if (studentCopy) return undefined;
-    const timer = setTimeout(() => window.print(), 350);
+    const timer = setTimeout(() => printDocument(printName), 350);
     return () => clearTimeout(timer);
-  }, [studentCopy]);
+  }, [studentCopy, printName]);
 
-  const openPrintDialog = () => window.print();
+  const openPrintDialog = () => printDocument(printName);
 
   return (
       <div className="fixed inset-0 z-[100] bg-white dark:bg-slate-900 flex flex-col items-stretch print:static print:block print:bg-white">
@@ -954,7 +958,7 @@ export default function NilaiRaporPage() {
     MAPEL_META.forEach(({ key }) => { example[key] = ''; });
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet([example]), 'Nilai');
-    XLSX.writeFile(workbook, 'Template_Impor_Nilai_Satu_Baris_Per_Siswa.xlsx');
+    XLSX.writeFile(workbook, documentName('Template_Impor_Nilai_Satu_Baris_Per_Siswa', { extension: 'xlsx' }));
   };
 
   const readImportFile = async (event) => {
@@ -1010,7 +1014,7 @@ export default function NilaiRaporPage() {
   useEffect(() => {
     if (!isMurid || !printData || !printRequested) return undefined;
     const timer = setTimeout(() => {
-      window.print();
+      printDocument(documentName('Transkrip_Nilai', { detail: printData.student.nama_siswa }));
       setPrintRequested(false);
     }, 500);
     return () => clearTimeout(timer);

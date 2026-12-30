@@ -1,5 +1,7 @@
 'use client';
 
+import { documentName } from '@/lib/documentName';
+
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
@@ -80,7 +82,7 @@ export default function BackupPage() {
           'Sakit': sakit, 'Izin': izin, 'Alfa': alfa
         };
       });
-      exportExcel(formatted, 'Jurnal', `Backup_Jurnal_${isFiltered ? 'Filtered' : 'Semua'}.xlsx`);
+      exportExcel(formatted, 'Jurnal', documentName('Backup_Jurnal', { ...(isFiltered && startStr && endStr ? { start: startStr, end: endStr } : {}), extension: 'xlsx' }));
     } catch (err) { setMessage({ type: 'error', text: err.message }); }
     setLoading(false);
   };
@@ -91,9 +93,11 @@ export default function BackupPage() {
     try {
       const { startStr, endStr, filterRombel } = getFilterParams();
       const todayFallback = new Date().toISOString().split('T')[0];
+      const start = isFiltered && startStr ? startStr : '2026-07-01';
+      const end = isFiltered && endStr ? endStr : todayFallback;
       const { data, error } = await supabase.rpc('get_rekap_kehadiran_murid', {
-        p_tgl_mulai: isFiltered && startStr ? startStr : '2026-07-01',
-        p_tgl_akhir: isFiltered && endStr ? endStr : todayFallback,
+        p_tgl_mulai: start,
+        p_tgl_akhir: end,
         p_rombel: isFiltered && filterRombel !== 'Semua' ? filterRombel : null,
         p_id_murid: null,
       });
@@ -111,7 +115,7 @@ export default function BackupPage() {
         'No': i + 1, ...item,
         'Total Hari': item.Hadir + item.Sakit + item.Izin + item.Alfa
       }));
-      exportExcel(formatted, 'Absensi Harian', `Backup_AbsensiHarian_${isFiltered ? 'Filtered' : 'Semua'}.xlsx`);
+      exportExcel(formatted, 'Absensi Harian', documentName('Backup_AbsensiHarian', { ...(isFiltered ? { start, end } : {}), extension: 'xlsx' }));
     } catch (err) { setMessage({ type: 'error', text: err.message }); }
     setLoading(false);
   };
@@ -122,9 +126,11 @@ export default function BackupPage() {
     try {
       const { startStr, endStr } = getFilterParams();
       const todayFallback = new Date().toISOString().split('T')[0];
+      const start = isFiltered && startStr ? startStr : '2026-07-01';
+      const end = isFiltered && endStr ? endStr : todayFallback;
       const { data, error } = await supabase.rpc('get_rekap_kehadiran_guru', {
-        p_tgl_mulai: isFiltered && startStr ? startStr : '2026-07-01',
-        p_tgl_akhir: isFiltered && endStr ? endStr : todayFallback,
+        p_tgl_mulai: start,
+        p_tgl_akhir: end,
         p_id_guru: null,
       });
       if (error) throw error;
@@ -133,7 +139,7 @@ export default function BackupPage() {
         'No': i + 1, 'Tanggal': item.tanggal, 'Nama Guru': item.nama, 'Role': item.role,
         'Status': item.status, 'Waktu': item.waktu || '-', 'Metode': item.metode || '-', 'Catatan': item.catatan || '-'
       }));
-      exportExcel(formatted, 'Verifikasi Guru', `Backup_VerifikasiGuru_${isFiltered ? 'Filtered' : 'Semua'}.xlsx`);
+      exportExcel(formatted, 'Verifikasi Guru', documentName('Backup_VerifikasiGuru', { ...(isFiltered ? { start, end } : {}), extension: 'xlsx' }));
     } catch (err) { setMessage({ type: 'error', text: err.message }); }
     setLoading(false);
   };
@@ -152,7 +158,7 @@ export default function BackupPage() {
         'No': i + 1, 'ID_User': u.id_user, 'Nama': u.nama, 'Role': u.role,
         'Rombel': u.rombel, 'Status': u.status_aktif, 'RFID': u.rfid || ''
       }));
-      exportExcel(formatted, 'Data Pengguna', `Backup_MasterPengguna_${isFiltered ? 'Filtered' : 'Semua'}.xlsx`);
+      exportExcel(formatted, 'Data Pengguna', documentName('Backup_MasterPengguna', { extension: 'xlsx' }));
     } catch (err) { setMessage({ type: 'error', text: err.message }); }
     setLoading(false);
   };
@@ -168,7 +174,7 @@ export default function BackupPage() {
         'No': i + 1, 'Hari': hariMap[j.hari] || j.hari, 'Jam Mulai': j.jam_mulai, 'Jam Selesai': j.jam_selesai,
         'Rombel': j.rombel, 'Mata Pelajaran': j.mata_pelajaran, 'Nama Guru': j.master_user?.nama || '-'
       }));
-      exportExcel(formatted, 'Jadwal', 'Backup_JadwalPelajaran.xlsx');
+      exportExcel(formatted, 'Jadwal', documentName('Backup_JadwalPelajaran', { extension: 'xlsx' }));
     } catch (err) { setMessage({ type: 'error', text: err.message }); }
     setLoading(false);
   };
@@ -181,7 +187,7 @@ export default function BackupPage() {
       const formatted = data.map((k, i) => ({
         'No': i + 1, 'Tanggal': k.tanggal, 'Tipe Hari': k.tipe_hari, 'Keterangan': k.keterangan
       }));
-      exportExcel(formatted, 'Kalender', 'Backup_KalenderAkademik.xlsx');
+      exportExcel(formatted, 'Kalender', documentName('Backup_KalenderAkademik', { extension: 'xlsx' }));
     } catch (err) { setMessage({ type: 'error', text: err.message }); }
     setLoading(false);
   };

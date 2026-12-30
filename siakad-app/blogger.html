@@ -2465,7 +2465,7 @@
                             </button>
                             <button
                                 class='flex-1 md:flex-none px-6 py-2.5 rounded-xl bg-slate-800 text-white font-bold text-sm hover:bg-slate-900 transition-colors shadow-sm flex items-center justify-center gap-2'
-                                onclick='window.print()'>
+                                onclick='printRekap()'>
                                 <i class='fa-solid fa-print' /> Cetak Laporan
                             </button>
                         </div>
@@ -3365,9 +3365,31 @@
                         }
                     }
 
+                    function printRekap() {
+                        const name = document.getElementById('rekap-print-area')?.dataset.documentName;
+                        if (!name) {
+                            Swal.fire({ icon: 'warning', title: 'Belum Ada Data', text: 'Silakan tarik data rekapitulasi terlebih dahulu.' });
+                            return;
+                        }
+
+                        const previousTitle = document.title;
+                        const restoreTitle = () => {
+                            if (document.title === name) document.title = previousTitle;
+                        };
+                        window.addEventListener('afterprint', restoreTitle, { once: true });
+                        document.title = name;
+                        try {
+                            window.print();
+                        } catch (error) {
+                            window.removeEventListener('afterprint', restoreTitle);
+                            restoreTitle();
+                            throw error;
+                        }
+                    }
+
                     function exportToWord() {
                         const printArea = document.getElementById("rekap-print-area");
-                        if (!printArea || printArea.style.display === 'none') {
+                        if (!printArea?.dataset.documentName) {
                             Swal.fire({ icon: 'warning', title: 'Belum Ada Data', text: 'Silakan tarik data rekapitulasi terlebih dahulu.' });
                             return;
                         }
@@ -3378,7 +3400,7 @@
                         const fileDownload = document.createElement("a");
                         document.body.appendChild(fileDownload);
                         fileDownload.href = source;
-                        fileDownload.download = 'Rekap_Jurnal_Absensi.doc';
+                        fileDownload.download = `${printArea.dataset.documentName}.doc`;
                         fileDownload.click();
                         document.body.removeChild(fileDownload);
                     }
@@ -3401,7 +3423,10 @@
                         }
 
                         if (placeholder) placeholder.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-4xl mb-4 text-green-600"></i><p class="text-sm font-medium">Mengambil data rekapitulasi...</p>';
-                        if (printArea) printArea.style.display = 'none';
+                        if (printArea) {
+                            printArea.style.display = 'none';
+                            delete printArea.dataset.documentName;
+                        }
                         if (placeholder) placeholder.style.display = 'block';
 
                         try {
@@ -3554,7 +3579,11 @@
 
                             // Tampilkan Print Area
                             if (placeholder) placeholder.style.display = 'none';
-                            if (printArea) printArea.style.display = 'block';
+                            if (printArea) {
+                                const periode = tglMulai === tglAkhir ? tglMulai : `${tglMulai}_sd_${tglAkhir}`;
+                                printArea.dataset.documentName = `Rekap_Jurnal_Absensi_${periode}`;
+                                printArea.style.display = 'block';
+                            }
 
                         } catch (err) {
                             if (placeholder) placeholder.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-4xl mb-4 text-red-400"></i><p class="text-sm font-medium text-red-500">${err.message}</p>`;

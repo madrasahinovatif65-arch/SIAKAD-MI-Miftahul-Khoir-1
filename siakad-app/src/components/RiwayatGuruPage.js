@@ -1,6 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { documentName, printDocument } from '@/lib/documentName';
+
+import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import useSWR from 'swr';
@@ -221,6 +224,10 @@ export default function RiwayatGuruPage() {
     return '4px 6px';
   };
 
+  const attendanceType = isAdmin ? 'Rekap_Presensi_Guru' : 'Riwayat_Presensi_Guru';
+  const attendancePeriod = { start: tglMulai, end: tglAkhir };
+  const journalPeriod = { start: jurnalTglMulai, end: jurnalTglAkhir };
+
   const handleExportWord = () => {
     let html = `
       <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
@@ -354,7 +361,7 @@ export default function RiwayatGuruPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `Laporan_Guru_${isAdmin ? 'Rekap' : 'Riwayat'}_${tglMulai}.doc`;
+    link.download = documentName(attendanceType, { ...attendancePeriod, extension: 'doc' });
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -473,19 +480,24 @@ export default function RiwayatGuruPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `Laporan_Guru_${isAdmin ? 'Rekap' : 'Riwayat'}_${tglMulai}.doc`;
+    link.download = documentName('Rekap_Jurnal_Guru', { ...journalPeriod, extension: 'doc' });
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   };
 
-  const handlePrint = (target = 'all') => {
-    setPrintTarget(target);
-    setTimeout(() => {
-      window.print();
-      setPrintTarget('all');
-    }, 100);
+  useEffect(() => {
+    const resetPrintTarget = () => setPrintTarget('all');
+    window.addEventListener('afterprint', resetPrintTarget);
+    return () => window.removeEventListener('afterprint', resetPrintTarget);
+  }, []);
+
+  const handlePrint = (target) => {
+    flushSync(() => setPrintTarget(target));
+    printDocument(target === 'jurnal'
+      ? documentName('Rekap_Jurnal_Guru', journalPeriod)
+      : documentName(attendanceType, attendancePeriod));
   };
 
   const statusColors = {
@@ -525,11 +537,12 @@ export default function RiwayatGuruPage() {
             </button>
           )}
           <button onClick={() => handlePrint('rekap')}
-            className="flex items-center gap-2 px-4 py-2.5 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-500/20 rounded-xl text-sm font-semibold transition-all shadow-sm">
+            disabled={loading || !swrData}
+            className="disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 px-4 py-2.5 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-500/20 rounded-xl text-sm font-semibold transition-all shadow-sm">
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0v3.396c0 .63.508 1.141 1.141 1.141h8.218c.633 0 1.141-.51 1.141-1.141V8.25Z" />
             </svg>
-            Print
+            {isAdmin ? 'Cetak Rekap Presensi' : 'Cetak Riwayat Presensi'}
           </button>
         </div>
       </div>
@@ -751,11 +764,12 @@ export default function RiwayatGuruPage() {
                 Export Word
               </button>
               <button onClick={() => handlePrint('jurnal')}
-                className="flex items-center gap-2 px-4 py-2.5 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-500/20 rounded-xl text-sm font-semibold transition-all shadow-sm">
+                disabled={loadingJurnal || !jurnalData}
+                className="disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 px-4 py-2.5 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-500/20 rounded-xl text-sm font-semibold transition-all shadow-sm">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0v3.396c0 .63.508 1.141 1.141 1.141h8.218c.633 0 1.141-.51 1.141-1.141V8.25Z" />
                 </svg>
-                Print
+                Cetak Jurnal
               </button>
             </div>
           </div>
@@ -1150,7 +1164,7 @@ export default function RiwayatGuruPage() {
         )}
         
         {/* TANDA TANGAN */}
-        {!loading && swrData && (
+        {(printTarget === 'jurnal' ? jurnalData && !loadingJurnal : swrData && !loading) && (
           <div className="print-ttd-block flex justify-between items-end px-12 text-center text-xs text-black w-full mt-12 pt-8" style={{ pageBreakInside: 'avoid' }}>
             <div className="flex flex-col items-center">
               <p className="text-transparent select-none">.</p>
@@ -1173,7 +1187,7 @@ export default function RiwayatGuruPage() {
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
           :root { color-scheme: light !important; }
-          @page { size: 215mm 330mm portrait; margin: 10mm 10mm 10mm 15mm; background: white !important; }
+          @page { size: 215mm 330mm; margin: 10mm 10mm 10mm 15mm; background: white !important; }
           body, html { background: white !important; background-color: white !important; color: black !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           .page-break-after { page-break-after: always; }
           
