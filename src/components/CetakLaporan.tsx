@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { documentName, printDocument } from '../../siakad-app/src/lib/documentName.js';
 import { Student, AttendanceRecord, JournalEntry, AVAILABLE_CLASSES } from '../types';
 import { Printer, Calendar, FileText, Filter, Table, CheckSquare, Layers, Award } from 'lucide-react';
 
@@ -85,7 +86,11 @@ export default function CetakLaporan({ students, records, journals }: CetakLapor
   });
 
   const handlePrint = () => {
-    window.print();
+    printDocument(documentName('Laporan_Rekap_Akademik_Presensi', {
+      start: startDate,
+      end: endDate,
+      detail: selectedClass,
+    }));
   };
 
   // Format date in Indonesian

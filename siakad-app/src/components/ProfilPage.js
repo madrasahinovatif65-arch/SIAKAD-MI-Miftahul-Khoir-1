@@ -1,5 +1,7 @@
 'use client';
 
+import { documentName } from '@/lib/documentName';
+
 import { useState, useRef, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -70,7 +72,7 @@ export default function ProfilPage() {
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = blobUrl;
-      a.download = `Foto_Profil_SIAKAD.webp`;
+      a.download = documentName('Foto_Profil_SIAKAD', { extension: 'webp' });
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

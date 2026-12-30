@@ -1,10 +1,5 @@
-import { createClient } from '@supabase/supabase-js';
+import { getServerSupabase, supabaseUnavailable } from '@/lib/serverSupabase';
 import { NextResponse } from 'next/server';
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY
-);
 
 /**
  * GET /api/asesmen/profil-nk?rombel=...&tahun_ajaran=...
@@ -27,6 +22,9 @@ export async function GET(request) {
   const id_murid    = searchParams.get('id_murid');
 
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     let query = supabase
       .from('profil_non_kognitif')
       .select('id_murid, sosial_emosional, dukungan_belajar, minat_dominan, catatan_khusus, tahun_ajaran, rombel, diisi_oleh');
@@ -46,6 +44,9 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     const body = await request.json();
     const {
       id_murid,

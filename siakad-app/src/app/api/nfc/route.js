@@ -1,15 +1,15 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { getServerSupabase, supabaseUnavailable } from '@/lib/serverSupabase';
 
 // Create a Supabase client for API routes
 // We prefer SUPABASE_SERVICE_ROLE_KEY for admin tasks in API route if available, 
 // otherwise fallback to anon key
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const supabase = createClient(supabaseUrl, supabaseKey);
 
 export async function POST(request) {
   try {
+    const supabase = getServerSupabase({ allowAnon: true });
+    if (!supabase) return supabaseUnavailable();
+
     const data = await request.json();
 
     // Validasi data

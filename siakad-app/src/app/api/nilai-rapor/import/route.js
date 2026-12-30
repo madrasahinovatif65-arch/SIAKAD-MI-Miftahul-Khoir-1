@@ -1,22 +1,24 @@
-import { createClient } from '@supabase/supabase-js';
+import { getServerSupabase, supabaseUnavailable } from '@/lib/serverSupabase';
 import { NextResponse } from 'next/server';
 
-const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 const SUBJECTS = new Set(['qh','aa','fik','ski','pp','bindo','ba','mtk','ipas','ipa','ips','pjok','seni_sbdp','bing','aswaj','b_jawa','btq']);
 
 async function admin(request) {
   const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) return { response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
+  const supabase = getServerSupabase();
+  if (!supabase) return { response: supabaseUnavailable() };
   const { data: { user }, error } = await supabase.auth.getUser(token);
   if (error || !user) return { response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
   const { data: profile } = await supabase.from('master_user').select('user_id,id_user,nama,role,status_aktif').eq('user_id', user.id).single();
   if (profile?.role !== 'Admin' || profile.status_aktif !== 'Aktif') return { response: NextResponse.json({ error: 'Hanya Admin aktif yang diizinkan.' }, { status: 403 }) };
-  return { user, profile, token };
+  return { user, profile, token, supabase };
 }
 
 export async function POST(request) {
   const auth = await admin(request);
   if (auth.response) return auth.response;
+  const { supabase } = auth;
   try {
     const body = await request.json();
     const { action, rows, tahun_ajaran: year, semester_kode: semester, kurikulum, note = '', overwrite = false } = body;

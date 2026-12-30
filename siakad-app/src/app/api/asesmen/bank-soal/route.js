@@ -1,10 +1,5 @@
-import { createClient } from '@supabase/supabase-js';
+import { getServerSupabase, supabaseUnavailable } from '@/lib/serverSupabase';
 import { NextResponse } from 'next/server';
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY
-);
 
 /**
  * GET /api/asesmen/bank-soal?fase=A&dimensi=literasi&aktif=true
@@ -28,6 +23,9 @@ export async function GET(request) {
   const limit   = parseInt(searchParams.get('limit') || '0');
 
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     let query = supabase
       .from('bank_soal_kognitif')
       .select('*')
@@ -50,6 +48,9 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     const body = await request.json();
     const {
       fase, dimensi, teks_pertanyaan, tipe_jawaban,
@@ -104,6 +105,9 @@ export async function PATCH(request) {
   if (!id) return NextResponse.json({ error: 'id wajib diisi.' }, { status: 400 });
 
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     const body = await request.json();
     // Hanya izinkan field yang bisa diupdate
     const allowed = [
@@ -136,6 +140,9 @@ export async function DELETE(request) {
   if (!id) return NextResponse.json({ error: 'id wajib diisi.' }, { status: 400 });
 
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     const { error } = await supabase
       .from('bank_soal_kognitif')
       .delete()

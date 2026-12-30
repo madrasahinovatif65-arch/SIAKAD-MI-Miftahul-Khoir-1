@@ -1,10 +1,5 @@
-import { createClient } from '@supabase/supabase-js';
+import { getServerSupabase, supabaseUnavailable } from '@/lib/serverSupabase';
 import { NextResponse } from 'next/server';
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY
-);
 
 /**
  * GET /api/asesmen/tp?mapel=...&tingkat_kelas=...&tahun_ajaran=...
@@ -36,6 +31,9 @@ export async function GET(request) {
   const tahun_ajaran = searchParams.get('tahun_ajaran');
 
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     let query = supabase.from('master_tp').select('id, tujuan, mata_pelajaran, tingkat_kelas').order('tujuan');
 
     if (mata_pelajaran) query = query.eq('mata_pelajaran', mata_pelajaran);
@@ -53,6 +51,9 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     const body = await request.json();
     const { mata_pelajaran, tingkat_kelas, tujuan, tahun_ajaran, dibuat_oleh } = body;
 
@@ -105,6 +106,9 @@ export async function PATCH(request) {
   if (!id) return NextResponse.json({ error: 'id wajib diisi.' }, { status: 400 });
 
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     const { tujuan } = await request.json();
     if (!tujuan) return NextResponse.json({ error: 'tujuan wajib diisi.' }, { status: 400 });
 
@@ -133,6 +137,9 @@ export async function DELETE(request) {
   if (!id) return NextResponse.json({ error: 'id wajib diisi.' }, { status: 400 });
 
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     const { error } = await supabase
       .from('master_tp')
       .delete()

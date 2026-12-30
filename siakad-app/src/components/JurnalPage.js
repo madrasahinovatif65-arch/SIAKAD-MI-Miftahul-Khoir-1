@@ -1,5 +1,7 @@
 'use client';
 
+import { documentName, printDocument } from '@/lib/documentName';
+
 // Utility to fetch logo as base64
 const getBase64FromUrl = async (url) => {
   const response = await fetch(url);
@@ -479,8 +481,10 @@ export default function JurnalPage() {
     }
   };
 
+  const reportPeriod = filterTglMulai && filterTglAkhir ? { start: filterTglMulai, end: filterTglAkhir } : {};
+
   const handlePrint = () => {
-    window.print();
+    printDocument(documentName('Jurnal_Mengajar', reportPeriod));
   };
 
   const formatDateString = (dateStr) => {
@@ -624,7 +628,7 @@ export default function JurnalPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `Jurnal_Mengajar_${filterTglMulai}_sd_${filterTglAkhir}.doc`);
+    link.setAttribute('download', documentName('Jurnal_Mengajar', { ...reportPeriod, extension: 'doc' }));
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1327,7 +1331,7 @@ export default function JurnalPage() {
         __html: `
         @media print {
           :root { color-scheme: light !important; }
-          @page { size: 215mm 330mm portrait; margin: 10mm 10mm 10mm 15mm; background: white !important; }
+          @page { size: 215mm 330mm; margin: 10mm 10mm 10mm 15mm; background: white !important; }
           body, html { background: white !important; background-color: white !important; color: black !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           .page-break-after { page-break-after: always; }
           table { border-collapse: collapse; width: 100%; margin-top: 10px; page-break-inside: auto; }

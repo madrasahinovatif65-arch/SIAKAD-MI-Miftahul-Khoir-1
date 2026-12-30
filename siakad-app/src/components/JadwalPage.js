@@ -1,5 +1,7 @@
 'use client';
 
+import { documentName } from '@/lib/documentName';
+
 import { useState, useRef } from 'react';
 import * as XLSX from 'xlsx';
 import { supabase } from '@/lib/supabase';
@@ -196,7 +198,7 @@ export default function JadwalPage() {
 
 
   const handleDownloadTemplate = () => {
-    downloadXLSX('template_jadwal.xlsx', ['Nama Guru', 'Hari', 'Jam Mulai', 'Jam Selesai', 'Rombel', 'Mata Pelajaran'], [
+    downloadXLSX(documentName('Template_Jadwal', { extension: 'xlsx' }), ['Nama Guru', 'Hari', 'Jam Mulai', 'Jam Selesai', 'Rombel', 'Mata Pelajaran'], [
       ['Ahmad Fauzi', 'Senin', 'J01', 'J02', '5A', 'Matematika'],
     ]);
   };

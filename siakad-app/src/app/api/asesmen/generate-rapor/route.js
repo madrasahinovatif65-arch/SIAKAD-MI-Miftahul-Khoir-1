@@ -1,10 +1,5 @@
-import { createClient } from '@supabase/supabase-js';
+import { getServerSupabase, supabaseUnavailable } from '@/lib/serverSupabase';
 import { NextResponse } from 'next/server';
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY
-);
 
 /** Pembatasan karakter per TP untuk mencegah prompt membengkak */
 const MAX_TP_CHARS = 100;
@@ -28,6 +23,9 @@ const MAX_FORMATIF = 7;
  */
 export async function POST(request) {
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     const body = await request.json();
     const { id_murid, nama_murid, rombel, mata_pelajaran, semester, tahun_ajaran } = body;
 

@@ -1,5 +1,7 @@
 'use client';
 
+import { documentName } from '@/lib/documentName';
+
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
@@ -222,7 +224,7 @@ export default function MasterUserPage() {
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = blobUrl;
-      a.download = `Foto_NFC_${userName}.webp`;
+      a.download = documentName('Foto_NFC', { detail: userName, extension: 'webp' });
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -375,8 +377,7 @@ export default function MasterUserPage() {
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Data Pengguna');
 
-    const date = new Date().toISOString().slice(0, 10);
-    XLSX.writeFile(workbook, `Data_Pengguna_${date}.xlsx`);
+    XLSX.writeFile(workbook, documentName('Data_Pengguna', { extension: 'xlsx' }));
     setMessage({ type: 'success', text: `Berhasil mengekspor ${exportData.length} data pengguna.` });
   };
 
@@ -387,7 +388,7 @@ export default function MasterUserPage() {
     ]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Template_Pengguna");
-    XLSX.writeFile(wb, "Template_Master_Pengguna.xlsx");
+    XLSX.writeFile(wb, documentName('Template_Master_Pengguna', { extension: 'xlsx' }));
   };
 
 

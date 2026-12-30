@@ -1,13 +1,11 @@
-import { createClient } from '@supabase/supabase-js';
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY
-);
+import { getServerSupabase, supabaseUnavailable } from '@/lib/serverSupabase';
 
 // Simpan atau perbarui subscription push untuk user yang sedang login
 export async function POST(request) {
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     const { id_user, subscription } = await request.json();
 
     if (!id_user || !subscription?.endpoint) {
@@ -46,6 +44,9 @@ export async function POST(request) {
 // Hapus subscription (saat user logout atau menonaktifkan notifikasi)
 export async function DELETE(request) {
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     const { endpoint } = await request.json();
     if (!endpoint) return Response.json({ error: 'No endpoint' }, { status: 400 });
 

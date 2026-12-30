@@ -1,5 +1,7 @@
 'use client';
 
+import { documentName, printDocument } from '@/lib/documentName';
+
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
@@ -179,6 +181,9 @@ export default function RekapPage() {
   };
 
   const rombelsToPrint = rombel === 'Semua' ? rombelOptions : [rombel];
+
+  const reportType = mode === 'mapel' ? 'Rekap_Absensi_Mapel' : 'Rekap_Absensi_Harian';
+  const reportPeriod = { start: tglMulai, end: tglAkhir, detail: rombel };
 
   const handleExportWord = () => {
     if (mode === 'mapel' && (!rekapMapelData || rekapMapelData.jurnal.length === 0)) {
@@ -379,7 +384,7 @@ export default function RekapPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `Rekap_Absensi_${rombel}_${tglMulai}_sd_${tglAkhir}.doc`);
+    link.setAttribute('download', documentName(reportType, { ...reportPeriod, extension: 'doc' }));
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -387,7 +392,7 @@ export default function RekapPage() {
 
 
   const handlePrint = () => {
-    window.print();
+    printDocument(documentName(reportType, reportPeriod));
   };
 
   return (
@@ -905,7 +910,7 @@ export default function RekapPage() {
 
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
-          @page { size: 215mm 330mm portrait; margin: 10mm 10mm 10mm 15mm; }
+          @page { size: 215mm 330mm; margin: 10mm 10mm 10mm 15mm; }
           body { background: white; -webkit-print-color-adjust: exact; }
           body * { visibility: hidden; }
           .print-container, .print-container * { visibility: visible; }

@@ -1,22 +1,14 @@
-import webpush from 'web-push';
-import { createClient } from '@supabase/supabase-js';
+import { getServerWebPush } from '@/lib/serverWebPush';
+import { getServerSupabase, supabaseUnavailable } from '@/lib/serverSupabase';
 import { NextResponse } from 'next/server';
-
-// ── Konfigurasi VAPID ────────────────────────────────────────────────────────
-webpush.setVapidDetails(
-  process.env.VAPID_SUBJECT,
-  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
-  process.env.VAPID_PRIVATE_KEY
-);
-
-// ── Supabase dengan service-role (bisa baca semua tabel) ────────────────────
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY
-);
 
 export async function POST(request) {
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+    const webpush = getServerWebPush();
+    if (!webpush) return Response.json({ error: 'Konfigurasi Web Push belum tersedia.' }, { status: 503 });
+
     const { title, message, targets } = await request.json(); // targets is an array of roles, e.g. ['Wali Kelas', 'Murid']
     
     if (!title || !message || !targets || !targets.length) {

@@ -1,12 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-// Client dengan service role untuk operasi admin (ambil data sekolah & kepsek)
-const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey || supabaseAnonKey);
+import { getServerSupabase, supabaseUnavailable } from '@/lib/serverSupabase';
 
 export async function GET(request) {
   try {
@@ -23,9 +17,17 @@ export async function GET(request) {
       );
     }
 
+    const {
+      NEXT_PUBLIC_SUPABASE_URL: supabaseUrl,
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: supabaseAnonKey,
+    } = process.env;
+    const supabaseAdmin = getServerSupabase({ allowAnon: true });
+
+    if (!supabaseAdmin || !supabaseAnonKey?.trim()) return supabaseUnavailable();
+
     // Verifikasi token menggunakan Supabase Auth
     // Gunakan client anon untuk memvalidasi token user
-    const supabaseForAuth = createClient(supabaseUrl, supabaseAnonKey, {
+    const supabaseForAuth = createClient(supabaseUrl.trim(), supabaseAnonKey.trim(), {
       global: { headers: { Authorization: `Bearer ${token}` } }
     });
 
