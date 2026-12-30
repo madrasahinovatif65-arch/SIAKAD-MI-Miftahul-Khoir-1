@@ -1,10 +1,5 @@
-import { createClient } from '@supabase/supabase-js';
+import { getServerSupabase, supabaseUnavailable } from '@/lib/serverSupabase';
 import { NextResponse } from 'next/server';
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY
-);
 
 /**
  * GET /api/asesmen?rombel=...&mapel=...&jenis=...&semester=...&tahun_ajaran=...
@@ -34,6 +29,9 @@ export async function GET(request) {
   const id_tp_null    = searchParams.get('id_tp_null');    // 'true' → hanya ambil yang id_tp IS NULL
 
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     let query = supabase
       .from('asesmen')
       .select('*')
@@ -62,6 +60,9 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     const body = await request.json();
     const {
       id_guru, id_murid, nama_murid, rombel, tahun_ajaran, semester,
@@ -98,6 +99,9 @@ export async function PATCH(request) {
   if (!id) return NextResponse.json({ error: 'id wajib diisi.' }, { status: 400 });
 
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     const body = await request.json();
 
     // Field yang boleh diupdate
@@ -139,6 +143,9 @@ export async function DELETE(request) {
   }
 
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     // Ambil data asesmen untuk validasi
     const { data: existing, error: fetchErr } = await supabase
       .from('asesmen')

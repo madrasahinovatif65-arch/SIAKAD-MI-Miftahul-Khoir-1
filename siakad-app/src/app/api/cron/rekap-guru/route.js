@@ -1,11 +1,6 @@
 ﻿import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { getServerSupabase, supabaseUnavailable } from '@/lib/serverSupabase';
 import { getTodayDate } from "@/lib/dateUtils";
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
 
 // Dipanggil otomatis oleh Vercel Cron setiap pukul 07:00 WIB (00:00 UTC)
 export async function GET(request) {
@@ -15,6 +10,9 @@ export async function GET(request) {
   }
 
   try {
+    const supabase = getServerSupabase({ allowAnon: true });
+    if (!supabase) return supabaseUnavailable();
+
     const today = getTodayDate();
 
     // 1. Ambil semua guru aktif

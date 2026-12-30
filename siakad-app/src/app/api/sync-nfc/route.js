@@ -1,13 +1,12 @@
 import { getTodayDate } from '@/lib/dateUtils';
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const supabase = createClient(supabaseUrl, supabaseKey);
+import { getServerSupabase, supabaseUnavailable } from '@/lib/serverSupabase';
 
 export async function POST(request) {
   try {
+    const supabase = getServerSupabase({ allowAnon: true });
+    if (!supabase) return supabaseUnavailable();
+
     const authHeader = request.headers.get('authorization');
     // Basic security for CRON: ensure auth header matches CRON_SECRET if defined
     if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {

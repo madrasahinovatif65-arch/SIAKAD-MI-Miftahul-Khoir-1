@@ -1,11 +1,6 @@
-import { createClient } from '@supabase/supabase-js';
+import { getServerSupabase, supabaseUnavailable } from '@/lib/serverSupabase';
 import { NextResponse } from 'next/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY
-);
 
 /** Konversi skor (%) ke kategori teks */
 function skorKeKategori(skor) {
@@ -162,6 +157,9 @@ export async function GET(request) {
   const rombel       = searchParams.get('rombel');
 
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     // Mode Guru: ambil data satu rombel
     if (rombel && tahun_ajaran && semester) {
       const { data: hasil, error } = await supabase
@@ -239,6 +237,9 @@ export async function GET(request) {
  */
 export async function POST(request) {
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     const body = await request.json();
     const { id_murid, nama_murid, rombel, tahun_ajaran, semester, fase, jawaban, catatan_guru, divalidasi_oleh } = body;
 
@@ -312,6 +313,9 @@ export async function PATCH(request) {
   }
 
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+
     const body = await request.json();
     const { jawaban_koreksi, catatan_guru, divalidasi_oleh } = body;
 

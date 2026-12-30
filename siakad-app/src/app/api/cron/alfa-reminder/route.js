@@ -1,20 +1,14 @@
-import webpush from 'web-push';
-import { createClient } from '@supabase/supabase-js';
+import { getServerWebPush } from '@/lib/serverWebPush';
+import { getServerSupabase, supabaseUnavailable } from '@/lib/serverSupabase';
 import { NextResponse } from 'next/server';
-
-webpush.setVapidDetails(
-  process.env.VAPID_SUBJECT,
-  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
-  process.env.VAPID_PRIVATE_KEY
-);
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY
-);
 
 export async function GET(request) {
   try {
+    const supabase = getServerSupabase();
+    if (!supabase) return supabaseUnavailable();
+    const webpush = getServerWebPush();
+    if (!webpush) return Response.json({ error: 'Konfigurasi Web Push belum tersedia.' }, { status: 503 });
+
     const now = new Date();
     const currentMonth = now.toISOString().substring(0, 7); // YYYY-MM
     

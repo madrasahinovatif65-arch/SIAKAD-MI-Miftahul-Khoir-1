@@ -1,11 +1,6 @@
-import { createClient } from '@supabase/supabase-js';
+import { getServerSupabase, supabaseUnavailable } from '@/lib/serverSupabase';
 import { NextResponse } from 'next/server';
 import { normalizeRombel } from '@/lib/nilaiRaporUtils';
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY
-);
 
 /**
  * GET /api/nilai-rapor/detail?student_id=SIS-xxx
@@ -25,6 +20,9 @@ export async function GET(request) {
   if (!token) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
+
+  const supabase = getServerSupabase();
+  if (!supabase) return supabaseUnavailable();
 
   const { data: { user: authUser }, error: authError } = await supabase.auth.getUser(token);
   if (authError || !authUser) {
